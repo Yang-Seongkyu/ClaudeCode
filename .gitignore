@@ -45,3 +45,6 @@ venv/
 out/
 *.class
 !gradle/wrapper/gradle-wrapper.jar
+
+# ===== Local data =====
+data/
