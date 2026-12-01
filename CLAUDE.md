@@ -8,6 +8,16 @@ Guidance for Claude Code (local and cloud sessions) working in this repository.
 - Reply in **Korean**, with a friendly but concise tone.
 - Explain git and tooling steps briefly; the user is getting started with git.
 
+## Agent team
+
+When work is split across several Claude sessions, the user uses these names:
+
+- **태희** (Taehee): lead. Gives tasks to the other agents, integrates and tests their work, and reports to the user.
+- **얀** (Yan): web UI (`src/main/resources/static`).
+- **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
+
+Give each agent a clear set of files it may change so parallel work doesn't conflict.
+
 ## Repository
 
 - Remote: `origin` → https://github.com/Yang-Seongkyu/ClaudeCode (private)
