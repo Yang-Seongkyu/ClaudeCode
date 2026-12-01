@@ -18,6 +18,12 @@ When work is split across several Claude sessions, the user uses these names:
 
 Give each agent a clear set of files it may change so parallel work doesn't conflict.
 
+Workflow:
+
+1. **얀 / 나이라** do their task, run `./gradlew test` and a live check, and commit locally. They do **not** push to GitHub. They send the lead a report plus their commits as a patch (`git format-patch origin/main --stdout`, between `=====PATCH START=====` and `=====PATCH END=====` lines), including each changed file's blob hash.
+2. **태희** applies the patches, checks that the files match the reported blob hashes (`git hash-object <file>`), integrates, and runs all tests and a live check. Patches sent as messages can arrive with `<`, `>`, `&` turned into `&lt;`, `&gt;`, `&amp;`, so restore them before applying.
+3. **태희** reports the result to the user and pushes only after the user approves.
+
 ## Repository
 
 - Remote: `origin` → https://github.com/Yang-Seongkyu/ClaudeCode (private)
