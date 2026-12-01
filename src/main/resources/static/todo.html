@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>할 일 목록</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>할 일 목록</h1>
+
+    <form id="add-form" class="add-form" autocomplete="off">
+      <label for="new-title" class="visually-hidden">새 할 일</label>
+      <input id="new-title" type="text" maxlength="200" placeholder="할 일을 입력하세요">
+      <button type="submit">추가</button>
+    </form>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <ul id="todo-list" class="todo-list"></ul>
+    <p id="empty" class="empty" hidden>할 일이 없습니다. 위에서 추가해 보세요.</p>
+
+    <p class="hint">제목을 더블클릭하면 수정할 수 있어요 (Enter 저장, Esc 취소).</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -30,13 +30,25 @@ class IndexPageTest {
     }
 
     @Test
-    void indexPageContainsTitle() throws Exception {
-        MvcResult result = mockMvc.perform(get("/index.html"))
+    void indexPageIsMainScreenLinkingToTodo() throws Exception {
+        String html = html("/index.html");
+        assertThat(html).contains("<title>메인</title>");
+        assertThat(html).contains("href=\"/todo.html\"");
+    }
+
+    @Test
+    void todoPageContainsTitleAndHomeLink() throws Exception {
+        String html = html("/todo.html");
+        assertThat(html).contains("<title>할 일 목록</title>");
+        assertThat(html).contains("href=\"/\"");
+    }
+
+    private String html(String path) throws Exception {
+        MvcResult result = mockMvc.perform(get(path))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andReturn();
         // Static resources are served without a charset parameter, so decode as UTF-8 explicitly.
-        String html = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("<title>할 일 목록</title>");
+        return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 }

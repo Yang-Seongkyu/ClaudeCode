@@ -3,26 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>할 일 목록</title>
+  <title>메인</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="container">
-    <h1>할 일 목록</h1>
+    <h1>안녕하세요 👋</h1>
+    <p class="lead">조금씩 필요한 것들을 만들어 가는 공간이에요.</p>
 
-    <form id="add-form" class="add-form" autocomplete="off">
-      <label for="new-title" class="visually-hidden">새 할 일</label>
-      <input id="new-title" type="text" maxlength="200" placeholder="할 일을 입력하세요">
-      <button type="submit">추가</button>
-    </form>
-
-    <p id="error" class="error" role="alert" hidden></p>
-
-    <ul id="todo-list" class="todo-list"></ul>
-    <p id="empty" class="empty" hidden>할 일이 없습니다. 위에서 추가해 보세요.</p>
-
-    <p class="hint">제목을 더블클릭하면 수정할 수 있어요 (Enter 저장, Esc 취소).</p>
+    <ul class="menu">
+      <li>
+        <a class="menu-card" href="/todo.html">
+          <span class="menu-title">할 일 목록</span>
+          <span class="menu-desc" id="todo-summary">할 일을 추가하고 완료 표시를 해요.</span>
+        </a>
+      </li>
+      <li>
+        <a class="menu-card" href="/swagger-ui.html">
+          <span class="menu-title">API 문서</span>
+          <span class="menu-desc">Swagger UI에서 API를 보고 직접 호출해 봐요.</span>
+        </a>
+      </li>
+      <li>
+        <a class="menu-card" href="/h2-console">
+          <span class="menu-title">H2 콘솔</span>
+          <span class="menu-desc">데이터베이스 테이블을 직접 들여다봐요.</span>
+        </a>
+      </li>
+    </ul>
   </main>
-  <script src="app.js"></script>
+  <script src="home.js"></script>
 </body>
 </html>
