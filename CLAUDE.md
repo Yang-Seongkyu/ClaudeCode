@@ -8,6 +8,22 @@ Guidance for Claude Code (local and cloud sessions) working in this repository.
 - Reply in **Korean**, with a friendly but concise tone.
 - Explain git and tooling steps briefly; the user is getting started with git.
 
+## Agent team
+
+When work is split across several Claude sessions, the user uses these names:
+
+- **태희** (Taehee): lead. Gives tasks to the other agents, integrates and tests their work, and reports to the user.
+- **얀** (Yan): web UI (`src/main/resources/static`).
+- **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
+
+Give each agent a clear set of files it may change so parallel work doesn't conflict.
+
+Workflow:
+
+1. **얀 / 나이라** do their task, run `./gradlew test` and a live check, and commit locally. They do **not** push to GitHub. They send the lead a report plus their commits as a patch (`git format-patch origin/main --stdout`, between `=====PATCH START=====` and `=====PATCH END=====` lines), including each changed file's blob hash.
+2. **태희** applies the patches, checks that the files match the reported blob hashes (`git hash-object <file>`), integrates, and runs all tests and a live check. Patches sent as messages can arrive with `<`, `>`, `&` turned into `&lt;`, `&gt;`, `&amp;`, so restore them before applying.
+3. **태희** reports the result to the user and pushes only after the user approves.
+
 ## Repository
 
 - Remote: `origin` → https://github.com/Yang-Seongkyu/ClaudeCode (private)
@@ -19,16 +35,17 @@ Guidance for Claude Code (local and cloud sessions) working in this repository.
 - **Java 25** (LTS), via Gradle toolchain
 - **Spring Boot 4.2** (`spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`)
 - **Gradle 9.9** wrapper (`./gradlew`, or `gradlew.bat` on Windows)
-- **H2** in-memory database for now; plan to move to MySQL later
+- **H2** file database in `./data/` (git-ignored; delete the folder to reset); tests use in-memory H2 via `src/test/resources/application.properties`. Plan to move to MySQL later
 - Base package: `com.example.app`
 
 ## Commands
 
 - Run tests: `./gradlew test`
 - Start server: `./gradlew bootRun`, then open http://localhost:8080/hello
+- Web UI: http://localhost:8080/ (static files in `src/main/resources/static`)
 - Todo API: `GET/POST /todos`, `GET/PATCH/DELETE /todos/{id}` (code in `com.example.app.todo`)
 - Swagger UI: http://localhost:8080/swagger-ui.html (OpenAPI JSON at `/v3/api-docs`; springdoc version must match the Spring Boot line)
-- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:appdb`, user `sa`, no password)
+- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./data/appdb`, user `sa`, no password)
 
 ## Conventions
 
