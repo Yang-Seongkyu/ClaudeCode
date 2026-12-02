@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사용자 관리</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>사용자 관리</h1>
+
+    <form id="add-form" class="user-form" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="new-name">이름 <span class="required">*</span></label>
+        <input id="new-name" name="name" type="text" maxlength="50" placeholder="홍길동" required>
+      </div>
+      <div class="field">
+        <label for="new-email">이메일 <span class="required">*</span></label>
+        <input id="new-email" name="email" type="email" maxlength="100" placeholder="hong@example.com" required>
+      </div>
+      <div class="field">
+        <label for="new-phone">전화번호</label>
+        <input id="new-phone" name="phone" type="tel" maxlength="20" placeholder="010-1234-5678">
+      </div>
+      <button type="submit">등록</button>
+    </form>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <p id="count" class="count" hidden></p>
+    <ul id="user-list" class="user-list"></ul>
+    <p id="empty" class="empty" hidden>등록된 사용자가 없습니다. 위에서 등록해 보세요.</p>
+  </main>
+  <script src="users.js"></script>
+</body>
+</html>

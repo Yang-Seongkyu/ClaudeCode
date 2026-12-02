@@ -139,3 +139,51 @@ button:hover { filter: brightness(0.95); }
 .breadcrumb { margin: 0 0 8px; font-size: 0.9rem; }
 .breadcrumb a { color: var(--accent); text-decoration: none; }
 .breadcrumb a:hover { text-decoration: underline; }
+
+/* User management page */
+.user-form,
+.user-editor { display: grid; gap: 10px; }
+
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+
+.field input {
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.required { color: var(--danger); }
+
+.count { margin: 20px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+.user-list { list-style: none; margin: 8px 0 0; padding: 0; }
+
+.user-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-item.editing { display: block; }
+
+.user-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.user-name { display: block; font-weight: 600; }
+.user-meta { display: block; color: var(--muted); font-size: 0.9rem; }
+.user-created { display: block; color: var(--muted); font-size: 0.8rem; }
+
+.user-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.user-actions button { padding: 6px 10px; }
+
+.secondary-btn {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.secondary-btn:hover { background: var(--accent); color: #fff; }
