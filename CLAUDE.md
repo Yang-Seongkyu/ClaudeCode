@@ -44,6 +44,7 @@ Workflow:
 - Start server: `./gradlew bootRun`, then open http://localhost:8080/hello
 - Web UI: http://localhost:8080/ (static files in `src/main/resources/static`)
 - Todo API: `GET/POST /todos`, `GET/PATCH/DELETE /todos/{id}` (code in `com.example.app.todo`)
+- User API: `GET/POST /users`, `GET/PATCH/DELETE /users/{id}` (code in `com.example.app.user`; 400 invalid, 404 unknown id, 409 duplicate email); page at http://localhost:8080/users.html
 - Swagger UI: http://localhost:8080/swagger-ui.html (OpenAPI JSON at `/v3/api-docs`; springdoc version must match the Spring Boot line)
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./data/appdb`, user `sa`, no password)
 
