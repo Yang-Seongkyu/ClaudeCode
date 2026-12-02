@@ -1,0 +1,12 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: claudecode
+    runtime: docker
+    plan: free
+    branch: main
+    healthCheckPath: /hello
+    envVars:
+      # Don't expose the H2 database console on the public internet
+      - key: SPRING_H2_CONSOLE_ENABLED
+        value: "false"
