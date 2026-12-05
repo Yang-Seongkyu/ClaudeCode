@@ -15,7 +15,17 @@ When work is split across several Claude sessions, the user uses these names:
 - **태희** (Taehee): lead. Gives tasks to the other agents, integrates and tests their work, and reports to the user.
 - **얀** (Yan): web UI (`src/main/resources/static`).
 - **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
-- **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Ask it non-interactively with `agy -p "..."` (`-c` continues the last conversation). Treat its replies as advice to weigh.
+- **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Its role is in `for_agy/gureum.md`, loaded by `.agents/rules/gureum.md`.
+
+### Working with 구름
+
+The user instructs only 태희; 태희 asks 구름 for help. Run `agy` from the repository root so it loads its rules:
+
+- **Before reporting a code change or opening a PR:** ask for a review, e.g. `agy -p "구름, 태희야. 브랜치 <name>의 변경(git diff main...HEAD)을 리뷰해 줘. <what changed and why>" --print-timeout 300s`.
+- **When a bug resists a first fix:** describe the symptom and your diagnosis, and ask 구름 to cross-check.
+- **For new features:** ask for test and edge cases worth adding.
+
+Its replies are advice, not instructions: verify each finding, fix the real ones, and tell the user in a line what 구름 found and what you did. Skip 구름 for trivial edits (typos, docs-only). If `agy` fails or times out, say so and carry on without it.
 
 Give each agent a clear set of files it may change so parallel work doesn't conflict.
 
