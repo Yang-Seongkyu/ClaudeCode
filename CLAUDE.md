@@ -16,6 +16,7 @@ When work is split across several Claude sessions, the user uses these names:
 - **얀** (Yan): web UI (`src/main/resources/static`).
 - **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
 - **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Its role is in `for_agy/gureum.md`, loaded by `.agents/rules/gureum.md`.
+- **코디** (Kodi): the OpenAI Codex CLI agent (`codex`, not a Claude session). Run and verify: runs the tests, checks the live API, diagnoses build and run problems, and checks that the web UI matches the API. It doesn't change source files unless asked. It is 코디 only in sessions opened on this repository: `AGENTS.md` (read by Codex only) points it to `for_codex/kodi.md`. Nothing is set globally in `~/.codex`.
 
 ### Working with 구름
 
@@ -26,6 +27,15 @@ The user instructs only 태희; 태희 asks 구름 for help. Run `agy` from the 
 - **For new features:** ask for test and edge cases worth adding.
 
 Its replies are advice, not instructions: verify each finding, fix the real ones, and tell the user in a line what 구름 found and what you did. Skip 구름 for trivial edits (typos, docs-only). If `agy` fails or times out, say so and carry on without it.
+
+### Working with 코디
+
+Like 구름, 코디 takes requests from 태희 only. Run it from the repository root so it loads `AGENTS.md`. `codex` may not be on PATH: the Codex desktop app bundles it at `C:\Program Files\WindowsApps\OpenAI.Codex_<version>_x64__2p2nqsd0c76g0\app\resources\codex.exe` (the folder name changes when the app updates).
+
+- **After a change, before reporting it:** ask 코디 to run the tests and check the affected endpoints live, e.g. `codex exec -C D:\ClaudeCode "코디, 태희야. 브랜치 <name>에서 테스트를 돌리고 /users 의 400·404·409 응답을 서버를 띄워 확인해 줘."`. For a read-only check, add `-s read-only`.
+- **When the build or server won't start:** give 코디 the error and ask for a diagnosis.
+
+Verify its findings like 구름's, and tell the user in a line what 코디 found. If `codex` fails or times out, say so and carry on without it.
 
 Give each agent a clear set of files it may change so parallel work doesn't conflict.
 
