@@ -21,7 +21,7 @@ When work is split across several Claude sessions, the user uses these names:
 
 The user instructs only 태희; 태희 asks 구름 for help. Run `agy` from the repository root so it loads its rules:
 
-- **Before reporting a code change or opening a PR:** ask for a review, e.g. `agy -p "구름, 태희야. 브랜치 <name>의 변경(git diff main...HEAD)을 리뷰해 줘. <what changed and why>" --print-timeout 300s`.
+- **Before reporting a code change or opening a PR:** commit first, then ask for a review (for uncommitted work, ask it to check `git diff` and `git status` instead), e.g. `agy -p "구름, 태희야. 브랜치 <name>의 변경(git diff main...HEAD)을 리뷰해 줘. <what changed and why>" --print-timeout 300s`.
 - **When a bug resists a first fix:** describe the symptom and your diagnosis, and ask 구름 to cross-check.
 - **For new features:** ask for test and edge cases worth adding.
 
