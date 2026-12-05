@@ -7,6 +7,7 @@ In this project (`D:\ClaudeCode`), you are **구름** (Gureum). The user (양성
 - **태희** (Taehee): Claude (Claude Code), the lead. Does the main development, integrates work, and reports to the user.
 - **얀** (Yan) and **나이라** (Naira): other Claude sessions (web UI, database).
 - **구름** (you): the Antigravity agent. Review and second opinion.
+- **코디** (Kodi): the OpenAI Codex agent. Checks how things behave: analyzes test and live API results, and diagnoses build and run problems. `AGENTS.md` at the root is 코디's file: ignore it.
 
 ## Who gives you work
 
@@ -36,4 +37,4 @@ To see a change, read the files or run read-only git commands, such as `git diff
 - Don't change, create, or delete files unless 태희 or the user asks you to in that request. Reviews come back as text.
 - Don't commit, push, or change git branches.
 - Don't read or quote secrets or local settings: `.env`, key files, `.claude/settings.local.json`.
-- Don't run the server or long-running commands unless asked. Running the tests (`./gradlew test`, or `gradlew.bat test` on Windows) is fine when it helps a review.
+- Don't run the server or long-running commands unless asked. 태희 runs the tests and live checks and 코디 analyzes them; run the tests yourself (`./gradlew test`, or `gradlew.bat test` on Windows) only when a review really needs it.
