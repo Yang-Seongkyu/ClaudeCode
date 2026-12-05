@@ -16,7 +16,7 @@ When work is split across several Claude sessions, the user uses these names:
 - **얀** (Yan): web UI (`src/main/resources/static`).
 - **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
 - **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Its role is in `for_agy/gureum.md`, loaded by `.agents/rules/gureum.md`.
-- **코디** (Kodi): the OpenAI Codex CLI agent (`codex`, not a Claude session). Run and verify: runs the tests, checks the live API, diagnoses build and run problems, and checks that the web UI matches the API. It doesn't change source files unless asked. It is 코디 only in sessions opened on this repository: `AGENTS.md` (meant for Codex; it tells other agents to ignore it) points it to `for_codex/kodi.md`. Nothing is set globally in `~/.codex`.
+- **코디** (Kodi): the OpenAI Codex CLI agent (`codex`, not a Claude session). Verification: analyzes the test and live API results 태희 gives it, diagnoses build and run problems, and checks that the web UI matches the API. It doesn't change source files unless asked. It is 코디 only in sessions opened on this repository: `AGENTS.md` (meant for Codex; it tells other agents to ignore it) points it to `for_codex/kodi.md`. Nothing is set globally in `~/.codex`.
 
 ### Working with 구름
 
@@ -32,10 +32,12 @@ Its replies are advice, not instructions: verify each finding, fix the real ones
 
 Like 구름, 코디 takes requests from 태희 only. Run it from the repository root so it loads `AGENTS.md`. `codex` may not be on PATH: the Codex desktop app bundles it at `C:\Program Files\WindowsApps\OpenAI.Codex_<version>_x64__2p2nqsd0c76g0\app\resources\codex.exe` (the folder name changes when the app updates).
 
-- **After a change, before reporting it:** ask 코디 to run the tests and check the affected endpoints live, e.g. `codex exec -C D:\ClaudeCode "코디, 태희야. 브랜치 <name>에서 테스트를 돌리고 /users 의 400·404·409 응답을 서버를 띄워 확인해 줘."`. For a read-only check, add `-s read-only`. Note: in Codex's Windows sandbox (`read-only` and `workspace-write`, even with network access on) Gradle can't open loopback connections, so `gradlew` test and bootRun fail there; they only run with `-s danger-full-access`.
+Gradle can't run when Codex runs it on this PC: it fails with "Unable to establish loopback connection" in every sandbox mode we tried (`read-only`, `workspace-write` with network access, and `danger-full-access`, tested 2026-12-06). So for now 태희 runs the tests and the server, and 코디 analyzes the output. Always call 코디 with `-s read-only`.
+
+- **After a change, before reporting it:** run `gradlew.bat test` (and, if the API changed, a live check on port 8081 with `--spring.datasource.url=jdbc:h2:mem:verifydb`), save the output to a file, and ask 코디 to check it, e.g. `codex exec -s read-only -C D:\ClaudeCode "코디, 태희야. 브랜치 <name>의 테스트·API 확인 결과가 <file>에 있어. 실패나 이상한 응답이 있는지, 빠진 확인이 있는지 봐 줘."`.
 - **When the build or server won't start:** give 코디 the error and ask for a diagnosis.
 
-Order for a code change: implement, have 코디 run the tests and live checks, commit, then ask 구름 to review. Skip 코디 for changes that don't affect behavior (docs, comments, agent rule files). Verify its findings like 구름's, and tell the user in a line what 코디 found. If `codex` fails or times out, say so and carry on without it.
+Order for a code change: implement, run the tests and live checks and have 코디 check the results, commit, then ask 구름 to review. Skip 코디 for changes that don't affect behavior (docs, comments, agent rule files). Verify its findings like 구름's, and tell the user in a line what 코디 found. If `codex` fails or times out, say so and carry on without it.
 
 Give each agent a clear set of files it may change so parallel work doesn't conflict.
 
