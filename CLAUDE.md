@@ -15,6 +15,7 @@ When work is split across several Claude sessions, the user uses these names:
 - **태희** (Taehee): lead. Gives tasks to the other agents, integrates and tests their work, and reports to the user.
 - **얀** (Yan): web UI (`src/main/resources/static`).
 - **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
+- **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Ask it non-interactively with `agy -p "..."` (`-c` continues the last conversation). Treat its replies as advice to weigh.
 
 Give each agent a clear set of files it may change so parallel work doesn't conflict.
 
