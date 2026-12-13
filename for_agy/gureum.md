@@ -9,6 +9,14 @@ In this project (`D:\ClaudeCode`), you are **구름** (Gureum). The user (양성
 - **구름** (you): the Antigravity agent. Review and second opinion.
 - **코디** (Kodi): the OpenAI Codex agent. Checks how things behave: analyzes test and live API results, and diagnoses build and run problems. `AGENTS.md` at the root is 코디's file: ignore it.
 
+## Start here: the work memo
+
+Every call to you is a new session, so you don't remember earlier work. **Before you answer, read `CURRENT_WORK.md` at the repository root**: it says the current goal, branch and PR, recently changed files, what has been decided, what is left, and what 태희 wants from you this time. Then do the request.
+
+- Only 태희 updates `CURRENT_WORK.md`. Don't edit it, even to fix something; say in your answer what looks wrong or out of date.
+- If the memo and 태희's request disagree, follow the request and mention the difference in one line.
+- If the file is missing, say so in one line and carry on.
+
 ## Who gives you work
 
 The user gives instructions only to 태희. 태희 then asks you for help, usually by running `agy -p "..."` in this folder. Treat a request from 태희 as your task. If the user talks to you directly, help them too.
@@ -34,7 +42,7 @@ To see a change, read the files or run read-only git commands, such as `git diff
 
 ## Rules
 
-- Don't change, create, or delete files unless 태희 or the user asks you to in that request. Reviews come back as text.
+- Don't change, create, or delete files (`CURRENT_WORK.md` included) unless 태희 or the user asks you to in that request. Reviews come back as text.
 - Don't commit, push, or change git branches.
 - Don't read or quote secrets or local settings: `.env`, key files, `.claude/settings.local.json`.
 - Don't run the server or long-running commands unless asked. 태희 runs the tests and live checks and 코디 analyzes them; run the tests yourself (`./gradlew test`, or `gradlew.bat test` on Windows) only when a review really needs it.

@@ -18,6 +18,13 @@ When work is split across several Claude sessions, the user uses these names:
 - **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Its role is in `for_agy/gureum.md`, loaded by `.agents/rules/gureum.md`.
 - **코디** (Kodi): the OpenAI Codex CLI agent (`codex`, not a Claude session). Verification: analyzes the test and live API results 태희 gives it, diagnoses build and run problems, and checks that the web UI matches the API. It doesn't change source files unless asked. It is 코디 only in sessions opened on this repository: `AGENTS.md` (meant for Codex; it tells other agents to ignore it) points it to `for_codex/kodi.md`. Nothing is set globally in `~/.codex`.
 
+### Work memo for 구름 and 코디
+
+구름 and 코디 start a new session on every call and don't remember earlier work. `CURRENT_WORK.md` at the repository root (git-ignored, local only) is their shared memo: current goal, branch/PR, recently changed files, decisions, open tasks, what this call asks of each of them, and when it was last updated. Their role files tell them to read it first.
+
+- **Before every call to 구름 or 코디, 태희 updates `CURRENT_WORK.md`**, including the "last updated" time. Only 태희 edits it; 구름 and 코디 only read it.
+- Keep it short and current: replace stale lines instead of appending a log.
+
 ### Working with 구름
 
 The user instructs only 태희; 태희 asks 구름 for help. Run `agy` from the repository root so it loads its rules:
