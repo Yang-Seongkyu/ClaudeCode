@@ -48,3 +48,6 @@ out/
 
 # ===== Local data =====
 /data/
+
+# ===== Local work memo (태희 updates it for 구름/코디) =====
+/CURRENT_WORK.md
