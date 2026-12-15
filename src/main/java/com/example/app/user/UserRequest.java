@@ -6,7 +6,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Request body for creating a user:
- * {"name": "...", "email": "...", "phone": "...", "grade": "MANAGER", "jobTitle": "..."}
+ * {"name": "...", "email": "...", "phone": "...", "grade": "MANAGER", "jobTitle": "...",
+ *  "departmentId": 1, "admin": false}
  * Limits match the columns in {@link User}. phone, grade and jobTitle are optional.
  */
 public record UserRequest(
@@ -26,5 +27,11 @@ public record UserRequest(
         String grade,
 
         @Size(max = 50, message = "담당업무(직책)는 50자 이하로 입력해 주세요.")
-        String jobTitle) {
+        String jobTitle,
+
+        /** 부서 id from GET /departments; optional. */
+        Long departmentId,
+
+        /** 관리자 여부; optional, false when left out. */
+        Boolean admin) {
 }

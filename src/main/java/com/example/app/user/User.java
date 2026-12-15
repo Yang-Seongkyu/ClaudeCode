@@ -41,6 +41,14 @@ public class User {
     @Column(length = 50)
     private String jobTitle;
 
+    /** 부서 id (see Department); null when not set. */
+    @Column(name = "department_id")
+    private Long departmentId;
+
+    /** 관리자: may manage everyone and the reference data. 팀장 and PM are not stored here. */
+    @Column(name = "is_admin", nullable = false)
+    private boolean admin;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -91,6 +99,15 @@ public class User {
         return jobTitle;
     }
 
+    public Long getDepartmentId() {
+        return departmentId;
+    }
+
+    /** "admin" in JSON. */
+    public boolean isAdmin() {
+        return admin;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -113,5 +130,13 @@ public class User {
 
     public void setJobTitle(String jobTitle) {
         this.jobTitle = jobTitle;
+    }
+
+    public void setDepartmentId(Long departmentId) {
+        this.departmentId = departmentId;
+    }
+
+    public void setAdmin(boolean admin) {
+        this.admin = admin;
     }
 }
