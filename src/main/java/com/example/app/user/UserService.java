@@ -33,7 +33,12 @@ public class UserService {
     public User create(UserRequest request) {
         String email = request.email().trim();
         requireUnusedEmail(email);
-        return repository.save(new User(request.name().trim(), email, blankToNull(request.phone())));
+        return repository.save(new User(
+                request.name().trim(),
+                email,
+                blankToNull(request.phone()),
+                parseGrade(request.grade()),
+                blankToNull(request.jobTitle())));
     }
 
     public User update(Long id, UserUpdateRequest request) {
@@ -51,6 +56,12 @@ public class UserService {
         if (request.phone() != null) {
             user.setPhone(blankToNull(request.phone()));
         }
+        if (request.grade() != null) {
+            user.setGrade(parseGrade(request.grade()));
+        }
+        if (request.jobTitle() != null) {
+            user.setJobTitle(blankToNull(request.jobTitle()));
+        }
         return user; // Saved automatically when the transaction ends
     }
 
@@ -63,6 +74,16 @@ public class UserService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "이미 등록된 이메일입니다: " + email);
         }
+    }
+
+    /** "" or null means no grade; an unknown code is a 400. */
+    private static JobGrade parseGrade(String code) {
+        String value = blankToNull(code);
+        if (value == null) {
+            return null;
+        }
+        return JobGrade.fromCode(value).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "알 수 없는 직급입니다: " + value));
     }
 
     private static String blankToNull(String value) {

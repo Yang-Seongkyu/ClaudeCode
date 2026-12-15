@@ -17,15 +17,18 @@ import org.springframework.web.bind.annotation.RestController;
  * REST API for users.
  *
  * <pre>
- * GET    /users        list all (oldest first)
- * GET    /users/{id}   get one
- * POST   /users        create   {"name": "홍길동", "email": "hong@example.com", "phone": "010-1234-5678"}
- * PATCH  /users/{id}   update   any of name / email / phone ("" clears phone)
+ * GET    /users         list all (oldest first)
+ * GET    /users/grades  직급 choices, lowest first: [{"code": "STAFF", "label": "사원", "rank": 1}, ...]
+ * GET    /users/{id}    get one
+ * POST   /users         create   {"name": "홍길동", "email": "hong@example.com", "phone": "010-1234-5678",
+ *                                 "grade": "MANAGER", "jobTitle": "백엔드 개발"}
+ * PATCH  /users/{id}    update   any of name / email / phone / grade / jobTitle
+ *                                ("" clears phone, grade or jobTitle)
  * DELETE /users/{id}   delete
  * </pre>
  *
  * Errors come back as problem details (see {@link UserApiExceptionHandler}):
- * 400 invalid input, 404 unknown id, 409 email already in use.
+ * 400 invalid input (including an unknown grade code), 404 unknown id, 409 email already in use.
  */
 @RestController
 @RequestMapping("/users")
@@ -40,6 +43,11 @@ public class UserController {
     @GetMapping
     public List<User> list() {
         return service.findAll();
+    }
+
+    @GetMapping("/grades")
+    public List<JobGrade.Option> grades() {
+        return JobGrade.options();
     }
 
     @GetMapping("/{id}")

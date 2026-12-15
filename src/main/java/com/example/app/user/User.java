@@ -29,6 +29,18 @@ public class User {
     @Column(length = 20)
     private String phone;
 
+    /**
+     * 직급 code such as "MANAGER" (see {@link JobGrade}); null when not set.
+     * Kept as a plain string, not an enum column, so the table has no CHECK constraint:
+     * new grades need no schema change, and the column can later point to a code table.
+     */
+    @Column(length = 30)
+    private String grade;
+
+    /** 담당업무(직책), free text such as "백엔드 개발 · 팀장"; null when not set. */
+    @Column(length = 50)
+    private String jobTitle;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -37,9 +49,15 @@ public class User {
     }
 
     public User(String name, String email, String phone) {
+        this(name, email, phone, null, null);
+    }
+
+    public User(String name, String email, String phone, JobGrade grade, String jobTitle) {
         this.name = name;
         this.email = email;
         this.phone = phone;
+        setGrade(grade);
+        this.jobTitle = jobTitle;
         this.createdAt = LocalDateTime.now();
     }
 
@@ -59,6 +77,20 @@ public class User {
         return phone;
     }
 
+    /** The stored grade code, e.g. "MANAGER"; null when not set. */
+    public String getGrade() {
+        return grade;
+    }
+
+    /** Korean name of the grade ("gradeLabel" in JSON); null when not set or the code is unknown. */
+    public String getGradeLabel() {
+        return JobGrade.fromCode(grade).map(JobGrade::label).orElse(null);
+    }
+
+    public String getJobTitle() {
+        return jobTitle;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -73,5 +105,13 @@ public class User {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public void setGrade(JobGrade grade) {
+        this.grade = grade == null ? null : grade.name();
+    }
+
+    public void setJobTitle(String jobTitle) {
+        this.jobTitle = jobTitle;
     }
 }

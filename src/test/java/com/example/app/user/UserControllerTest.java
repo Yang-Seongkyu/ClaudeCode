@@ -209,6 +209,136 @@ class UserControllerTest {
     }
 
     @Test
+    void createsUserWithGradeAndJobTitle() throws Exception {
+        postJson("{\"name\": \"홍길동\", \"email\": \"hong@example.com\", "
+                + "\"grade\": \"MANAGER\", \"jobTitle\": \" 백엔드 개발 · 팀장 \"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.grade").value("MANAGER"))
+                .andExpect(jsonPath("$.gradeLabel").value("과장"))
+                .andExpect(jsonPath("$.jobTitle").value("백엔드 개발 · 팀장"));
+    }
+
+    @Test
+    void createsUserWithEmptyGradeAndJobTitleAsUnset() throws Exception {
+        postJson("{\"name\": \"김철수\", \"email\": \"kim@example.com\", \"grade\": \"\", \"jobTitle\": \"  \"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.grade").doesNotExist())
+                .andExpect(jsonPath("$.gradeLabel").doesNotExist())
+                .andExpect(jsonPath("$.jobTitle").doesNotExist());
+    }
+
+    @Test
+    void rejectsUnknownGrade() throws Exception {
+        postJson("{\"name\": \"홍길동\", \"email\": \"hong@example.com\", \"grade\": \"KING\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("알 수 없는 직급입니다: KING"));
+
+        mockMvc.perform(get("/users"))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void rejectsGradeInWrongCase() throws Exception {
+        postJson("{\"name\": \"홍길동\", \"email\": \"hong@example.com\", \"grade\": \"manager\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsTooLongJobTitle() throws Exception {
+        String longTitle = "가".repeat(51);
+        postJson("{\"name\": \"홍길동\", \"email\": \"hong@example.com\", \"jobTitle\": \"" + longTitle + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.jobTitle").value("담당업무(직책)는 50자 이하로 입력해 주세요."));
+    }
+
+    @Test
+    void updatesAndClearsGradeAndJobTitle() throws Exception {
+        Long id = repository.save(new User("홍길동", "hong@example.com", null, JobGrade.STAFF, "QA")).getId();
+
+        patchJson(id, "{\"grade\": \"ASSISTANT_MANAGER\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grade").value("ASSISTANT_MANAGER"))
+                .andExpect(jsonPath("$.gradeLabel").value("대리"))
+                .andExpect(jsonPath("$.jobTitle").value("QA"));
+
+        patchJson(id, "{\"grade\": \"\", \"jobTitle\": \"\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grade").doesNotExist())
+                .andExpect(jsonPath("$.jobTitle").doesNotExist())
+                .andExpect(jsonPath("$.name").value("홍길동"));
+    }
+
+    @Test
+    void rejectsUnknownGradeOnUpdate() throws Exception {
+        Long id = repository.save(new User("홍길동", "hong@example.com", null, JobGrade.STAFF, null)).getId();
+
+        patchJson(id, "{\"grade\": \"KING\"}")
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/users/" + id))
+                .andExpect(jsonPath("$.grade").value("STAFF"));
+    }
+
+    @Test
+    void checksJobTitleLengthOnUpdate() throws Exception {
+        Long id = createUser("홍길동", "hong@example.com", null);
+
+        patchJson(id, "{\"jobTitle\": \"" + "가".repeat(51) + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.jobTitle").exists());
+
+        patchJson(id, "{\"jobTitle\": \"" + "가".repeat(50) + "\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobTitle").value("가".repeat(50)));
+    }
+
+    @Test
+    void keepsGradeWhenOnlyJobTitleChanges() throws Exception {
+        Long id = repository.save(new User("홍길동", "hong@example.com", null, JobGrade.MANAGER, "QA")).getId();
+
+        patchJson(id, "{\"jobTitle\": \"백엔드 개발\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grade").value("MANAGER"))
+                .andExpect(jsonPath("$.jobTitle").value("백엔드 개발"));
+    }
+
+    @Test
+    void rollsBackOtherFieldsWhenGradeIsUnknownOnUpdate() throws Exception {
+        Long id = repository.save(new User("홍길동", "hong@example.com", null, JobGrade.STAFF, null)).getId();
+
+        patchJson(id, "{\"name\": \"홍길순\", \"grade\": \"KING\"}")
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/users/" + id))
+                .andExpect(jsonPath("$.name").value("홍길동"))
+                .andExpect(jsonPath("$.grade").value("STAFF"));
+    }
+
+    @Test
+    void listsUsersWithGrades() throws Exception {
+        repository.save(new User("홍길동", "hong@example.com", null, JobGrade.CEO, "경영"));
+        createUser("김철수", "kim@example.com", null);
+
+        mockMvc.perform(get("/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].grade").value("CEO"))
+                .andExpect(jsonPath("$[0].gradeLabel").value("대표"))
+                .andExpect(jsonPath("$[0].jobTitle").value("경영"))
+                .andExpect(jsonPath("$[1].gradeLabel").doesNotExist());
+    }
+
+    @Test
+    void listsGradesLowestFirst() throws Exception {
+        mockMvc.perform(get("/users/grades"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(JobGrade.values().length)))
+                .andExpect(jsonPath("$[0].code").value("STAFF"))
+                .andExpect(jsonPath("$[0].label").value("사원"))
+                .andExpect(jsonPath("$[0].rank").value(1))
+                .andExpect(jsonPath("$[3].label").value("과장"));
+    }
+
+    @Test
     void rejectsNonNumericId() throws Exception {
         mockMvc.perform(get("/users/abc"))
                 .andExpect(status().isBadRequest());
