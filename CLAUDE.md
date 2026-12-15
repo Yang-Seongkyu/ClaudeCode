@@ -66,7 +66,7 @@ Workflow:
 - **Spring Boot 4.2** (`spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`)
 - **Gradle 9.9** wrapper (`./gradlew`, or `gradlew.bat` on Windows)
 - **H2** file database in `./data/` (git-ignored; delete the folder to reset); tests use in-memory H2 via `src/test/resources/application.properties`. Plan to move to MySQL later
-- **Flyway** owns the schema: migrations in `src/main/resources/db/migration` (`V1__baseline.sql`, `V2__departments.sql`, ...); Hibernate only validates (`ddl-auto=validate`). Change the schema by adding a new `V<n>__*.sql`, never by editing one that has run. A database made before Flyway is baselined at V1 on first start
+- **Flyway** owns the schema: migrations in `src/main/resources/db/migration` (`V1__baseline.sql`, `V2__departments.sql`, ...; a migration that must inspect the database is a Java class in `src/main/java/db/migration`, like `V3__Add_missing_user_columns`); Hibernate only validates (`ddl-auto=validate`). Change the schema by adding a new `V<n>__*.sql`, never by editing one that has run. A database made before Flyway is baselined at V1 on first start
 - Base package: `com.example.app`
 
 ## Commands
