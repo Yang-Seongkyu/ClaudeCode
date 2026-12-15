@@ -110,4 +110,34 @@ class LegacyDatabaseUpgradeTest {
 
         assertLatestSchemaWithKliff();
     }
+
+    @Test
+    void databaseWithOnlyGradeGetsJobTitle() {
+        jdbc.execute(PRE_PR9_USERS);
+        jdbc.execute("ALTER TABLE users ADD COLUMN grade VARCHAR(30)");
+        jdbc.execute(TODO);
+        jdbc.update("INSERT INTO users (name, email, grade, created_at) "
+                + "VALUES ('웅카', 'oongka@greymane.example', 'GENERAL_MANAGER', CURRENT_TIMESTAMP)");
+
+        migrate();
+
+        Map<String, Object> oongka = jdbc.queryForMap("SELECT grade, job_title FROM users");
+        assertThat(oongka.get("GRADE")).isEqualTo("GENERAL_MANAGER");
+        assertThat(oongka.get("JOB_TITLE")).isNull();
+    }
+
+    @Test
+    void databaseWithOnlyJobTitleGetsGrade() {
+        jdbc.execute(PRE_PR9_USERS);
+        jdbc.execute("ALTER TABLE users ADD COLUMN job_title VARCHAR(50)");
+        jdbc.execute(TODO);
+        jdbc.update("INSERT INTO users (name, email, job_title, created_at) "
+                + "VALUES ('나이라', 'naira@greymane.example', 'DB 설계', CURRENT_TIMESTAMP)");
+
+        migrate();
+
+        Map<String, Object> naira = jdbc.queryForMap("SELECT grade, job_title FROM users");
+        assertThat(naira.get("GRADE")).isNull();
+        assertThat(naira.get("JOB_TITLE")).isEqualTo("DB 설계");
+    }
 }
