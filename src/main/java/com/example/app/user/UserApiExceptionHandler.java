@@ -1,6 +1,7 @@
 package com.example.app.user;
 
 import com.example.app.department.DepartmentController;
+import com.example.app.project.ProjectController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,14 +17,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Turns errors from {@link UserController} into JSON problem details with a readable "detail",
- * so the web page can show the server's message. Applies to the user and department APIs.
+ * so the web page can show the server's message. Applies to the user, department and project APIs.
  *
  * <pre>
  * {"status": 409, "title": "Conflict", "detail": "이미 등록된 이메일입니다: a@b.com"}
  * {"status": 400, "title": "Bad Request", "detail": "이름을 입력해 주세요.", "errors": {"name": "이름을 입력해 주세요."}}
  * </pre>
  */
-@RestControllerAdvice(assignableTypes = {UserController.class, DepartmentController.class})
+@RestControllerAdvice(assignableTypes = {UserController.class, DepartmentController.class, ProjectController.class})
 public class UserApiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)

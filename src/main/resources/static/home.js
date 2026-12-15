@@ -33,4 +33,10 @@
     if (departments.length === 0) return '아직 부서가 없어요. 첫 부서를 만들어 보세요.';
     return '부서 ' + departments.length + '개';
   });
+
+  summarize('/projects', document.getElementById('project-summary'), function (projects) {
+    if (projects.length === 0) return '아직 프로젝트가 없어요. 첫 프로젝트를 만들어 보세요.';
+    const running = projects.filter(function (p) { return p.status === 'IN_PROGRESS'; }).length;
+    return '프로젝트 ' + projects.length + '개 (진행 중 ' + running + '개)';
+  });
 })();

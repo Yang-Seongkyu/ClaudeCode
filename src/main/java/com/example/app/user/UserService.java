@@ -1,6 +1,7 @@
 package com.example.app.user;
 
 import com.example.app.department.DepartmentRepository;
+import com.example.app.project.ProjectAssignmentRepository;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -15,10 +16,13 @@ public class UserService {
 
     private final UserRepository repository;
     private final DepartmentRepository departmentRepository;
+    private final ProjectAssignmentRepository assignmentRepository;
 
-    public UserService(UserRepository repository, DepartmentRepository departmentRepository) {
+    public UserService(UserRepository repository, DepartmentRepository departmentRepository,
+            ProjectAssignmentRepository assignmentRepository) {
         this.repository = repository;
         this.departmentRepository = departmentRepository;
+        this.assignmentRepository = assignmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -80,6 +84,10 @@ public class UserService {
 
     public void delete(Long id) {
         User user = findById(id);
+        if (assignmentRepository.existsByUserId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "프로젝트에 배정된 직원은 삭제할 수 없습니다. 먼저 배정을 지워 주세요.");
+        }
         departmentRepository.clearLeader(id); // A deleted user can't stay 팀장 of a department
         repository.delete(user);
     }
