@@ -6,12 +6,15 @@
   const nameInput = document.getElementById('new-name');
   const emailInput = document.getElementById('new-email');
   const phoneInput = document.getElementById('new-phone');
+  const gradeSelect = document.getElementById('new-grade');
+  const jobTitleInput = document.getElementById('new-job-title');
   const list = document.getElementById('user-list');
   const empty = document.getElementById('empty');
   const count = document.getElementById('count');
   const errorBox = document.getElementById('error');
 
   let users = [];
+  let grades = []; // [{code, label, rank}] from GET /users/grades, lowest first
   let editingId = null;
 
   // Error carrying the HTTP status so callers can react to 404.
@@ -102,6 +105,18 @@
     name.className = 'user-name';
     name.textContent = user.name;
 
+    if (user.gradeLabel) {
+      const grade = document.createElement('span');
+      grade.className = 'user-grade';
+      grade.textContent = user.gradeLabel;
+      name.append(' ', grade);
+    }
+
+    const job = document.createElement('span');
+    job.className = 'user-job';
+    job.textContent = user.jobTitle || '';
+    job.hidden = !user.jobTitle;
+
     const meta = document.createElement('span');
     meta.className = 'user-meta';
     meta.textContent = [user.email, user.phone].filter(Boolean).join(' · ');
@@ -110,7 +125,7 @@
     created.className = 'user-created';
     created.textContent = '등록일 ' + formatDate(user.createdAt);
 
-    info.append(name, meta, created);
+    info.append(name, job, meta, created);
 
     const actions = document.createElement('div');
     actions.className = 'user-actions';
@@ -158,6 +173,8 @@
     const nameEl = field('이름', 'text', 50, user.name);
     const emailEl = field('이메일', 'email', 100, user.email);
     const phoneEl = field('전화번호', 'tel', 20, user.phone || '');
+    const gradeEl = gradeField('직급', user.grade || '');
+    const jobTitleEl = field('담당업무(직책)', 'text', 50, user.jobTitle || '');
 
     const actions = document.createElement('div');
     actions.className = 'user-actions';
@@ -173,7 +190,7 @@
     cancel.addEventListener('click', stopEditing);
 
     actions.append(save, cancel);
-    editor.append(nameEl.wrap, emailEl.wrap, phoneEl.wrap, actions);
+    editor.append(nameEl.wrap, emailEl.wrap, phoneEl.wrap, gradeEl.wrap, jobTitleEl.wrap, actions);
 
     editor.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); stopEditing(); }
@@ -187,7 +204,11 @@
       const newPhone = phoneEl.input.value.trim();
       if (newName !== user.name) changes.name = newName;
       if (newEmail !== user.email) changes.email = newEmail;
+      const newGrade = gradeEl.input.value;
+      const newJobTitle = jobTitleEl.input.value.trim();
       if (newPhone !== (user.phone || '')) changes.phone = newPhone;
+      if (newGrade !== (user.grade || '')) changes.grade = newGrade;
+      if (newJobTitle !== (user.jobTitle || '')) changes.jobTitle = newJobTitle;
       if (Object.keys(changes).length === 0) { stopEditing(); return; }
 
       save.disabled = true;
@@ -214,6 +235,40 @@
     input.value = value;
     wrap.append(text, input);
     return { wrap, input };
+  }
+
+  // Grade dropdown for the editor; keeps an unknown current code selectable so it isn't lost silently.
+  function gradeField(label, value) {
+    const wrap = document.createElement('label');
+    wrap.className = 'field';
+    const text = document.createElement('span');
+    text.textContent = label;
+    const input = document.createElement('select');
+    fillGradeOptions(input);
+    if (value && !grades.some(g => g.code === value)) {
+      input.append(new Option(value, value));
+    }
+    input.value = value;
+    wrap.append(text, input);
+    return { wrap, input };
+  }
+
+  // Replaces a select's options with "선택 안 함" plus every grade.
+  function fillGradeOptions(select) {
+    select.replaceChildren(
+      new Option('선택 안 함', ''),
+      ...grades.map(g => new Option(g.label, g.code))
+    );
+  }
+
+  async function loadGrades() {
+    try {
+      grades = await api('GET', '/users/grades');
+    } catch (e) {
+      grades = [];
+      showError('직급 목록을 불러오지 못했습니다. ' + e.message);
+    }
+    fillGradeOptions(gradeSelect);
   }
 
   function stopEditing() {
@@ -243,7 +298,9 @@
     const body = {
       name: nameInput.value.trim(),
       email: emailInput.value.trim(),
-      phone: phoneInput.value.trim()
+      phone: phoneInput.value.trim(),
+      grade: gradeSelect.value,
+      jobTitle: jobTitleInput.value.trim()
     };
     run(async () => {
       const created = await api('POST', '/users', body);
@@ -253,5 +310,6 @@
     }).then((ok) => { if (ok) nameInput.focus(); });
   });
 
-  load();
+  // Grades first, so an editor opened right after loading already has its choices.
+  loadGrades().then(load);
 })();

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Request body for updating a user. Fields left out (null) stay unchanged.
- * An empty phone ("") clears the phone number.
+ * An empty phone, grade or jobTitle ("") clears that field.
  */
 public record UserUpdateRequest(
         @Pattern(regexp = "(?s).*\\S.*", message = "이름을 입력해 주세요.")
@@ -19,5 +19,11 @@ public record UserUpdateRequest(
         String email,
 
         @Size(max = 20, message = "전화번호는 20자 이하로 입력해 주세요.")
-        String phone) {
+        String phone,
+
+        /** 직급 code from GET /users/grades, e.g. "MANAGER"; checked in UserService. */
+        String grade,
+
+        @Size(max = 50, message = "담당업무(직책)는 50자 이하로 입력해 주세요.")
+        String jobTitle) {
 }

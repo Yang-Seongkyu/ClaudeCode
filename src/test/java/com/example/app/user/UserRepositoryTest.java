@@ -8,12 +8,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest
 class UserRepositoryTest {
 
     @Autowired
     private UserRepository repository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @BeforeEach
     void clearDatabase() {
@@ -54,5 +58,29 @@ class UserRepositoryTest {
     void rejectsMissingName() {
         assertThatThrownBy(() -> repository.saveAndFlush(new User(null, "noname@example.com", null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void storesGradeAsItsCode() {
+        User saved = repository.saveAndFlush(
+                new User("홍길동", "hong@example.com", null, JobGrade.GENERAL_MANAGER, "개발팀장"));
+
+        String stored = jdbc.queryForObject("SELECT grade FROM users WHERE id = ?", String.class, saved.getId());
+        assertThat(stored).isEqualTo("GENERAL_MANAGER");
+        User found = repository.findById(saved.getId()).orElseThrow();
+        assertThat(found.getGrade()).isEqualTo("GENERAL_MANAGER");
+        assertThat(found.getGradeLabel()).isEqualTo("부장");
+        assertThat(found.getJobTitle()).isEqualTo("개발팀장");
+    }
+
+    @Test
+    void keepsUnknownGradeCodeWithoutLabel() {
+        // No CHECK constraint on the column, so a code this version doesn't know can be in the table.
+        User saved = repository.saveAndFlush(new User("홍길동", "hong@example.com", null));
+        jdbc.update("UPDATE users SET grade = 'REMOVED_GRADE' WHERE id = ?", saved.getId());
+
+        User found = repository.findAll().getFirst();
+        assertThat(found.getGrade()).isEqualTo("REMOVED_GRADE");
+        assertThat(found.getGradeLabel()).isNull();
     }
 }

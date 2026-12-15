@@ -29,13 +29,14 @@ class UsersPageTest {
         String html = body("/users.html", "text/html");
         assertThat(html).contains("<title>사용자 관리</title>");
         assertThat(html).contains("href=\"/\"");
-        assertThat(html).contains("id=\"add-form\"", "id=\"new-name\"", "id=\"new-email\"", "id=\"new-phone\"");
+        assertThat(html).contains("id=\"add-form\"", "id=\"new-name\"", "id=\"new-email\"", "id=\"new-phone\"",
+                "id=\"new-grade\"", "id=\"new-job-title\"");
         assertThat(html).contains("<script src=\"users.js\"></script>");
     }
 
     @Test
     void usersScriptIsServed() throws Exception {
-        assertThat(body("/users.js", "text/javascript")).contains("'/users'");
+        assertThat(body("/users.js", "text/javascript")).contains("'/users'", "'/users/grades'");
     }
 
     private String body(String path, String contentType) throws Exception {
