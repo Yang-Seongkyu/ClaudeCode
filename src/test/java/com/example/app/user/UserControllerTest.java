@@ -280,6 +280,54 @@ class UserControllerTest {
     }
 
     @Test
+    void checksJobTitleLengthOnUpdate() throws Exception {
+        Long id = createUser("홍길동", "hong@example.com", null);
+
+        patchJson(id, "{\"jobTitle\": \"" + "가".repeat(51) + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.jobTitle").exists());
+
+        patchJson(id, "{\"jobTitle\": \"" + "가".repeat(50) + "\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobTitle").value("가".repeat(50)));
+    }
+
+    @Test
+    void keepsGradeWhenOnlyJobTitleChanges() throws Exception {
+        Long id = repository.save(new User("홍길동", "hong@example.com", null, JobGrade.MANAGER, "QA")).getId();
+
+        patchJson(id, "{\"jobTitle\": \"백엔드 개발\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grade").value("MANAGER"))
+                .andExpect(jsonPath("$.jobTitle").value("백엔드 개발"));
+    }
+
+    @Test
+    void rollsBackOtherFieldsWhenGradeIsUnknownOnUpdate() throws Exception {
+        Long id = repository.save(new User("홍길동", "hong@example.com", null, JobGrade.STAFF, null)).getId();
+
+        patchJson(id, "{\"name\": \"홍길순\", \"grade\": \"KING\"}")
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/users/" + id))
+                .andExpect(jsonPath("$.name").value("홍길동"))
+                .andExpect(jsonPath("$.grade").value("STAFF"));
+    }
+
+    @Test
+    void listsUsersWithGrades() throws Exception {
+        repository.save(new User("홍길동", "hong@example.com", null, JobGrade.CEO, "경영"));
+        createUser("김철수", "kim@example.com", null);
+
+        mockMvc.perform(get("/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].grade").value("CEO"))
+                .andExpect(jsonPath("$[0].gradeLabel").value("대표"))
+                .andExpect(jsonPath("$[0].jobTitle").value("경영"))
+                .andExpect(jsonPath("$[1].gradeLabel").doesNotExist());
+    }
+
+    @Test
     void listsGradesLowestFirst() throws Exception {
         mockMvc.perform(get("/users/grades"))
                 .andExpect(status().isOk())

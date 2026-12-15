@@ -134,9 +134,12 @@
     edit.type = 'button';
     edit.className = 'secondary-btn';
     edit.textContent = '수정';
-    edit.addEventListener('click', () => {
+    edit.addEventListener('click', async () => {
       editingId = user.id;
       clearError();
+      // If the grade list failed to load earlier, try again so the editor has choices
+      // (and the error shows again if it still fails).
+      if (grades.length === 0) await loadGrades();
       render();
       const first = list.querySelector('.user-editor input');
       if (first) first.focus();
@@ -268,7 +271,9 @@
       grades = [];
       showError('직급 목록을 불러오지 못했습니다. ' + e.message);
     }
+    const selected = gradeSelect.value;
     fillGradeOptions(gradeSelect);
+    if (grades.some(g => g.code === selected)) gradeSelect.value = selected;
   }
 
   function stopEditing() {
