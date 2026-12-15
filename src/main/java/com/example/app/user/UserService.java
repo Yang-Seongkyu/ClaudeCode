@@ -1,5 +1,6 @@
 package com.example.app.user;
 
+import com.example.app.department.DepartmentRepository;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -13,9 +14,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService {
 
     private final UserRepository repository;
+    private final DepartmentRepository departmentRepository;
 
-    public UserService(UserRepository repository) {
+    public UserService(UserRepository repository, DepartmentRepository departmentRepository) {
         this.repository = repository;
+        this.departmentRepository = departmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -33,12 +36,15 @@ public class UserService {
     public User create(UserRequest request) {
         String email = request.email().trim();
         requireUnusedEmail(email);
-        return repository.save(new User(
+        User user = new User(
                 request.name().trim(),
                 email,
                 blankToNull(request.phone()),
                 parseGrade(request.grade()),
-                blankToNull(request.jobTitle())));
+                blankToNull(request.jobTitle()));
+        user.setDepartmentId(requireDepartment(request.departmentId()));
+        user.setAdmin(Boolean.TRUE.equals(request.admin()));
+        return repository.save(user);
     }
 
     public User update(Long id, UserUpdateRequest request) {
@@ -62,11 +68,28 @@ public class UserService {
         if (request.jobTitle() != null) {
             user.setJobTitle(blankToNull(request.jobTitle()));
         }
+        if (request.departmentId() != null) {
+            Long departmentId = request.departmentId() == 0 ? null : request.departmentId();
+            user.setDepartmentId(requireDepartment(departmentId));
+        }
+        if (request.admin() != null) {
+            user.setAdmin(request.admin());
+        }
         return user; // Saved automatically when the transaction ends
     }
 
     public void delete(Long id) {
-        repository.delete(findById(id));
+        User user = findById(id);
+        departmentRepository.clearLeader(id); // A deleted user can't stay 팀장 of a department
+        repository.delete(user);
+    }
+
+    private Long requireDepartment(Long departmentId) {
+        if (departmentId != null && !departmentRepository.existsById(departmentId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "부서 " + departmentId + "을(를) 찾을 수 없습니다.");
+        }
+        return departmentId;
     }
 
     private void requireUnusedEmail(String email) {

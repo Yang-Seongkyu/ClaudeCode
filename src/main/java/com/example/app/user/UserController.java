@@ -22,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
  * GET    /users/{id}    get one
  * POST   /users         create   {"name": "홍길동", "email": "hong@example.com", "phone": "010-1234-5678",
  *                                 "grade": "MANAGER", "jobTitle": "백엔드 개발"}
- * PATCH  /users/{id}    update   any of name / email / phone / grade / jobTitle
- *                                ("" clears phone, grade or jobTitle)
+ * PATCH  /users/{id}    update   any of name / email / phone / grade / jobTitle / departmentId / admin
+ *                                ("" clears phone, grade or jobTitle; departmentId 0 clears the department)
  * DELETE /users/{id}   delete
  * </pre>
  *
