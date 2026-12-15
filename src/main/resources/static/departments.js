@@ -28,6 +28,7 @@ function departmentsPage() {
       this.users = App.users();
       this.canManage = App.canManage();
       if (!this.canManage) this.editingId = null;
+      if (App.loadFailed()) this.error = '부서와 직원 목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.';
     },
 
     userName(id) {

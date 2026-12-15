@@ -98,14 +98,16 @@
 
   let users = [];
   let departments = [];
+  let loadFailed = false; // true when the last load of users or departments failed
 
   function currentUser() {
     const id = Number(localStorage.getItem(STORAGE_KEY));
     return users.find(u => u.id === id) || null;
   }
 
+  // No admin yet. Never true after a failed load: empty lists then mean "unknown", not "no admin".
   function setupMode() {
-    return !users.some(u => u.admin);
+    return !loadFailed && !users.some(u => u.admin);
   }
 
   // 관리자, or anyone while no admin exists yet.
@@ -134,7 +136,9 @@
     );
     select.value = me ? String(me.id) : '';
     if (role) {
-      if (setupMode()) {
+      if (loadFailed) {
+        role.textContent = '직원·부서 목록을 불러오지 못해 관리 기능을 껐어요';
+      } else if (setupMode()) {
         role.textContent = '관리자가 없어 누구나 관리할 수 있어요';
       } else {
         role.textContent = me ? (roleOf(me) || '직원') : '누구로 볼지 골라 주세요';
@@ -146,9 +150,11 @@
   async function refresh() {
     try {
       [users, departments] = await Promise.all([api('GET', '/users'), api('GET', '/departments')]);
+      loadFailed = false;
     } catch (e) {
       users = [];
       departments = [];
+      loadFailed = true;
     }
     renderPicker();
     window.dispatchEvent(new CustomEvent('app:user-changed', { detail: { user: currentUser() } }));
@@ -176,6 +182,7 @@
 
   window.App = {
     ApiError, api, ready, refresh, currentUser, canManage, setupMode, roleOf,
+    loadFailed: () => loadFailed,
     users: () => users,
     departments: () => departments
   };
