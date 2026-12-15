@@ -1,0 +1,69 @@
+package com.example.app.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** The shared header, the "현재 사용자" picker and the department page are served and wired up. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class CommonLayoutTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void everyPageHasTheHeaderAndLoadsCommonScript() throws Exception {
+        for (String page : new String[] {"/index.html", "/users.html", "/todo.html", "/departments.html"}) {
+            String html = body(page, "text/html");
+            assertThat(html).as(page).contains("<header class=\"app-header\"", "<script src=\"common.js\"></script>");
+        }
+    }
+
+    @Test
+    void commonScriptDrawsMenuAndUserPicker() throws Exception {
+        String js = body("/common.js", "text/javascript");
+        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/todo.html'", "'current-user'",
+                "'/departments'", "app:user-changed");
+    }
+
+    @Test
+    void departmentsPageUsesAlpineComponent() throws Exception {
+        String html = body("/departments.html", "text/html");
+        assertThat(html).contains("<title>부서 관리</title>", "href=\"/\"", "x-data=\"departmentsPage()\"",
+                "<script src=\"departments.js\"></script>",
+                "<script defer src=\"vendor/alpine-3.17.6.min.js\"></script>");
+        assertThat(body("/departments.js", "text/javascript")).contains("function departmentsPage()", "'/departments'");
+        assertThat(body("/vendor/alpine-3.17.6.min.js", "text/javascript")).contains("Alpine");
+    }
+
+    @Test
+    void usersPageHasDepartmentAndAdminFields() throws Exception {
+        String html = body("/users.html", "text/html");
+        assertThat(html).contains("id=\"new-department\"", "id=\"new-admin\"", "id=\"read-only\"");
+        assertThat(body("/users.js", "text/javascript")).contains("departmentId", "App.canManage()");
+    }
+
+    @Test
+    void indexLinksToDepartmentsPage() throws Exception {
+        assertThat(body("/index.html", "text/html")).contains("href=\"/departments.html\"");
+    }
+
+    private String body(String path, String contentType) throws Exception {
+        return mockMvc.perform(get(path))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(contentType))
+                .andReturn()
+                .getResponse()
+                // Static resources are served without a charset parameter, so decode as UTF-8 explicitly.
+                .getContentAsString(StandardCharsets.UTF_8);
+    }
+}

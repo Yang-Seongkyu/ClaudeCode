@@ -1,4 +1,5 @@
 // User management UI that talks to the /users REST API.
+// Uses App (common.js) for API calls, departments and the "현재 사용자" permission check.
 (function () {
   'use strict';
 
@@ -8,6 +9,9 @@
   const phoneInput = document.getElementById('new-phone');
   const gradeSelect = document.getElementById('new-grade');
   const jobTitleInput = document.getElementById('new-job-title');
+  const departmentSelect = document.getElementById('new-department');
+  const adminInput = document.getElementById('new-admin');
+  const readOnlyNotice = document.getElementById('read-only');
   const list = document.getElementById('user-list');
   const empty = document.getElementById('empty');
   const count = document.getElementById('count');
@@ -17,45 +21,32 @@
   let grades = []; // [{code, label, rank}] from GET /users/grades, lowest first
   let editingId = null;
 
-  // Error carrying the HTTP status so callers can react to 404.
-  class ApiError extends Error {
-    constructor(message, status) {
-      super(message);
-      this.status = status;
-    }
-  }
-
-  // Calls the API and returns parsed JSON (or null for 204). Throws ApiError with the server's message.
+  // Same as App.api, but with messages that fit this page for 404 and 409 without a server detail.
   async function api(method, url, body) {
-    const options = { method, headers: {} };
-    if (body !== undefined) {
-      options.headers['Content-Type'] = 'application/json';
-      options.body = JSON.stringify(body);
-    }
-    let res;
     try {
-      res = await fetch(url, options);
+      return await App.api(method, url, body);
     } catch (e) {
-      throw new ApiError('서버에 연결할 수 없습니다.', 0);
+      if (e.message === '대상을 찾을 수 없습니다.') e.message = '해당 사용자를 찾을 수 없습니다.';
+      if (e.message === '다른 데이터와 충돌합니다.') e.message = '이미 등록된 이메일입니다.';
+      throw e;
     }
-    if (!res.ok) {
-      throw new ApiError(await errorMessage(res), res.status);
-    }
-    return res.status === 204 ? null : res.json();
   }
 
-  // Prefers the server's "detail" (problem details JSON); falls back to a message per status.
-  async function errorMessage(res) {
-    try {
-      const data = await res.json();
-      if (data && data.detail) return data.detail;
-    } catch (e) {
-      // Body was not JSON.
-    }
-    if (res.status === 400) return '입력값이 올바르지 않습니다.';
-    if (res.status === 404) return '해당 사용자를 찾을 수 없습니다.';
-    if (res.status === 409) return '이미 등록된 이메일입니다.';
-    return '요청에 실패했습니다. (HTTP ' + res.status + ')';
+  function departments() {
+    return App.departments();
+  }
+
+  function departmentName(id) {
+    const d = departments().find(x => x.id === id);
+    return d ? d.name : '';
+  }
+
+  // Replaces a select's options with "없음" plus every department.
+  function fillDepartmentOptions(select) {
+    select.replaceChildren(
+      new Option('없음', ''),
+      ...departments().map(d => new Option(d.name, String(d.id)))
+    );
   }
 
   function showError(message) {
@@ -87,6 +78,10 @@
   }
 
   function render() {
+    const canManage = App.canManage();
+    form.hidden = !canManage;
+    readOnlyNotice.hidden = canManage;
+    if (!canManage) editingId = null;
     list.replaceChildren(...users.map(u => (u.id === editingId ? renderEditor(u) : renderItem(u))));
     empty.hidden = users.length > 0;
     count.hidden = users.length === 0;
@@ -112,6 +107,20 @@
       name.append(' ', grade);
     }
 
+    if (user.admin) {
+      const admin = document.createElement('span');
+      admin.className = 'user-grade badge-admin';
+      admin.textContent = '관리자';
+      name.append(' ', admin);
+    }
+
+    const dept = document.createElement('span');
+    dept.className = 'user-dept';
+    const deptName = departmentName(user.departmentId);
+    const leads = departments().filter(d => d.leaderId === user.id).map(d => d.name + ' 팀장');
+    dept.textContent = [deptName, ...leads].filter(Boolean).join(' · ');
+    dept.hidden = !dept.textContent;
+
     const job = document.createElement('span');
     job.className = 'user-job';
     job.textContent = user.jobTitle || '';
@@ -125,7 +134,7 @@
     created.className = 'user-created';
     created.textContent = '등록일 ' + formatDate(user.createdAt);
 
-    info.append(name, job, meta, created);
+    info.append(name, dept, job, meta, created);
 
     const actions = document.createElement('div');
     actions.className = 'user-actions';
@@ -153,13 +162,13 @@
       if (!window.confirm('"' + user.name + '" (' + user.email + ') 사용자를 삭제할까요?')) return;
       run(async () => {
         await api('DELETE', '/users/' + user.id);
-        users = users.filter(u => u.id !== user.id);
-        render();
+        await App.refresh(); // the deleted user may have been a 팀장 or the current user
       });
     });
 
     actions.append(edit, del);
-    li.append(info, actions);
+    li.append(info);
+    if (App.canManage()) li.append(actions);
     return li;
   }
 
@@ -178,6 +187,8 @@
     const phoneEl = field('전화번호', 'tel', 20, user.phone || '');
     const gradeEl = gradeField('직급', user.grade || '');
     const jobTitleEl = field('담당업무(직책)', 'text', 50, user.jobTitle || '');
+    const deptEl = departmentField('부서', user.departmentId);
+    const adminEl = checkboxField('관리자', user.admin);
 
     const actions = document.createElement('div');
     actions.className = 'user-actions';
@@ -193,7 +204,7 @@
     cancel.addEventListener('click', stopEditing);
 
     actions.append(save, cancel);
-    editor.append(nameEl.wrap, emailEl.wrap, phoneEl.wrap, gradeEl.wrap, jobTitleEl.wrap, actions);
+    editor.append(nameEl.wrap, emailEl.wrap, phoneEl.wrap, gradeEl.wrap, jobTitleEl.wrap, deptEl.wrap, adminEl.wrap, actions);
 
     editor.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); stopEditing(); }
@@ -212,6 +223,10 @@
       if (newPhone !== (user.phone || '')) changes.phone = newPhone;
       if (newGrade !== (user.grade || '')) changes.grade = newGrade;
       if (newJobTitle !== (user.jobTitle || '')) changes.jobTitle = newJobTitle;
+      // 0 tells the server to clear the department.
+      const newDept = Number(deptEl.input.value) || 0;
+      if (newDept !== (user.departmentId || 0)) changes.departmentId = newDept;
+      if (adminEl.input.checked !== Boolean(user.admin)) changes.admin = adminEl.input.checked;
       if (Object.keys(changes).length === 0) { stopEditing(); return; }
 
       save.disabled = true;
@@ -219,7 +234,7 @@
         const updated = await api('PATCH', '/users/' + user.id, changes);
         users = users.map(u => (u.id === updated.id ? updated : u));
         editingId = null;
-        render();
+        await App.refresh(); // the admin flag or a department may have changed the header
       }).then(() => { save.disabled = false; });
     });
 
@@ -237,6 +252,30 @@
     input.maxLength = maxLength;
     input.value = value;
     wrap.append(text, input);
+    return { wrap, input };
+  }
+
+  function departmentField(label, value) {
+    const wrap = document.createElement('label');
+    wrap.className = 'field';
+    const text = document.createElement('span');
+    text.textContent = label;
+    const input = document.createElement('select');
+    fillDepartmentOptions(input);
+    input.value = value ? String(value) : '';
+    wrap.append(text, input);
+    return { wrap, input };
+  }
+
+  function checkboxField(label, checked) {
+    const wrap = document.createElement('label');
+    wrap.className = 'field field-check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = Boolean(checked);
+    const text = document.createElement('span');
+    text.textContent = label;
+    wrap.append(input, text);
     return { wrap, input };
   }
 
@@ -305,16 +344,27 @@
       email: emailInput.value.trim(),
       phone: phoneInput.value.trim(),
       grade: gradeSelect.value,
-      jobTitle: jobTitleInput.value.trim()
+      jobTitle: jobTitleInput.value.trim(),
+      admin: adminInput.checked
     };
+    if (departmentSelect.value) body.departmentId = Number(departmentSelect.value);
     run(async () => {
-      const created = await api('POST', '/users', body);
-      users.push(created);
-      render();
+      await api('POST', '/users', body);
       form.reset();
+      await App.refresh();
     }).then((ok) => { if (ok) nameInput.focus(); });
   });
 
+  // Every change of users or departments (here or in the header) redraws the list from App's copy.
+  window.addEventListener('app:user-changed', () => {
+    users = App.users().slice();
+    if (editingId !== null && !users.some(u => u.id === editingId)) editingId = null;
+    const selected = departmentSelect.value;
+    fillDepartmentOptions(departmentSelect);
+    departmentSelect.value = selected;
+    render();
+  });
+
   // Grades first, so an editor opened right after loading already has its choices.
-  loadGrades().then(load);
+  loadGrades().then(() => App.ready).then(load);
 })();

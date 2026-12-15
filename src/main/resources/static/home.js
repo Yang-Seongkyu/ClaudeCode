@@ -1,4 +1,4 @@
-// Main page: shows short summaries on the "할 일 목록" and "사용자 관리" cards.
+// Main page: shows short summaries on the "할 일 목록" and "사용자 관리" and "부서 관리" cards.
 (function () {
   'use strict';
 
@@ -25,7 +25,12 @@
   });
 
   summarize('/users', document.getElementById('user-summary'), function (users) {
-    if (users.length === 0) return '아직 등록된 사용자가 없어요. 첫 사용자를 등록해 보세요.';
-    return '등록된 사용자 ' + users.length + '명';
+    if (users.length === 0) return '아직 등록된 직원이 없어요. 첫 직원을 등록해 보세요.';
+    return '등록된 직원 ' + users.length + '명';
+  });
+
+  summarize('/departments', document.getElementById('department-summary'), function (departments) {
+    if (departments.length === 0) return '아직 부서가 없어요. 첫 부서를 만들어 보세요.';
+    return '부서 ' + departments.length + '개';
   });
 })();
