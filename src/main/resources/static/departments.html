@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>부서 관리</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header" data-page="departments"></header>
+  <main class="container" x-data="departmentsPage()" x-init="init()">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>부서 관리</h1>
+
+    <p class="notice" x-show="!canManage" x-cloak>부서는 관리자만 추가·수정·삭제할 수 있어요. 위에서 "현재 사용자"를 관리자로 바꿔 보세요.</p>
+
+    <form id="add-form" class="user-form" autocomplete="off" novalidate x-show="canManage" x-cloak @submit.prevent="add()">
+      <div class="field">
+        <label for="new-dept-name">부서 이름 <span class="required">*</span></label>
+        <input id="new-dept-name" type="text" maxlength="50" placeholder="개발1팀" x-model="form.name" x-ref="newName">
+      </div>
+      <div class="field">
+        <label for="new-dept-parent">상위 부서</label>
+        <select id="new-dept-parent" x-model.number="form.parentId">
+          <option value="0">없음</option>
+          <template x-for="d in departments" :key="d.id">
+            <option :value="d.id" x-text="d.name"></option>
+          </template>
+        </select>
+      </div>
+      <div class="field">
+        <label for="new-dept-leader">팀장</label>
+        <select id="new-dept-leader" x-model.number="form.leaderId">
+          <option value="0">없음</option>
+          <template x-for="u in users" :key="u.id">
+            <option :value="u.id" x-text="userLabel(u)"></option>
+          </template>
+        </select>
+      </div>
+      <button type="submit" :disabled="busy">추가</button>
+    </form>
+
+    <p id="error" class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
+
+    <p class="count" x-show="departments.length > 0" x-text="'총 ' + departments.length + '개 부서'" x-cloak></p>
+    <ul id="department-list" class="user-list">
+      <template x-for="d in departments" :key="d.id">
+        <li class="user-item" :class="{ editing: editingId === d.id }">
+          <template x-if="editingId !== d.id">
+            <div class="user-row">
+              <div class="user-info">
+                <span class="user-name" x-text="d.name"></span>
+                <span class="user-job" x-text="'팀장 ' + (userName(d.leaderId) || '없음')"></span>
+                <span class="user-meta" x-text="metaOf(d)"></span>
+              </div>
+              <div class="user-actions" x-show="canManage">
+                <button type="button" class="secondary-btn" @click="startEdit(d)">수정</button>
+                <button type="button" class="delete-btn" @click="remove(d)">삭제</button>
+              </div>
+            </div>
+          </template>
+          <template x-if="editingId === d.id">
+            <form class="user-editor" novalidate :aria-label="d.name + ' 수정'" @submit.prevent="save(d)" @keydown.escape.prevent="cancelEdit()">
+              <label class="field"><span>부서 이름</span>
+                <input type="text" maxlength="50" x-model="edit.name" x-init="$el.focus()">
+              </label>
+              <label class="field"><span>상위 부서</span>
+                <select x-model.number="edit.parentId">
+                  <option value="0">없음</option>
+                  <template x-for="p in departments.filter(p => p.id !== d.id)" :key="p.id">
+                    <option :value="p.id" x-text="p.name" :selected="p.id === edit.parentId"></option>
+                  </template>
+                </select>
+              </label>
+              <label class="field"><span>팀장</span>
+                <select x-model.number="edit.leaderId">
+                  <option value="0">없음</option>
+                  <template x-for="u in users" :key="u.id">
+                    <option :value="u.id" x-text="userLabel(u)" :selected="u.id === edit.leaderId"></option>
+                  </template>
+                </select>
+              </label>
+              <div class="user-actions">
+                <button type="submit" :disabled="busy">저장</button>
+                <button type="button" class="secondary-btn" @click="cancelEdit()">취소</button>
+              </div>
+            </form>
+          </template>
+        </li>
+      </template>
+    </ul>
+    <p id="empty" class="empty" x-show="loaded && departments.length === 0" x-cloak>등록된 부서가 없습니다.</p>
+  </main>
+  <script src="common.js"></script>
+  <script src="departments.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
+</body>
+</html>

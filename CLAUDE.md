@@ -76,6 +76,7 @@ Workflow:
 - Web UI: http://localhost:8080/ (static files in `src/main/resources/static`)
 - Todo API: `GET/POST /todos`, `GET/PATCH/DELETE /todos/{id}` (code in `com.example.app.todo`)
 - User API: `GET/POST /users`, `GET/PATCH/DELETE /users/{id}`, `GET /users/grades` (code in `com.example.app.user`; 400 invalid, 404 unknown id, 409 duplicate email). Users have an optional 직급 `grade` (code from the `JobGrade` enum, stored as a plain string so it can move to a code table) and 담당업무(직책) `jobTitle`; page at http://localhost:8080/users.html
+- Web pages share a header drawn by `static/common.js` (menu + "현재 사용자" picker kept in localStorage; `App.canManage()` = admin, or anyone while no admin exists). New pages use Alpine.js, vendored at `static/vendor/alpine-3.17.6.min.js` (no build step); page at http://localhost:8080/departments.html manages departments
 - Department API (부서): `GET/POST /departments`, `GET/PATCH/DELETE /departments/{id}` (code in `com.example.app.department`; `leaderId` is the 팀장; 409 duplicate name or still in use). Users also carry `departmentId` and `admin`
 - Swagger UI: http://localhost:8080/swagger-ui.html (OpenAPI JSON at `/v3/api-docs`; springdoc version must match the Spring Boot line)
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./data/appdb`, user `sa`, no password)

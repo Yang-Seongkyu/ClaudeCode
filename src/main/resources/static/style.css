@@ -203,3 +203,57 @@ button:hover { filter: brightness(0.95); }
 }
 
 .secondary-btn:hover { background: var(--accent); color: #fff; }
+
+/* Common header (drawn by common.js) */
+[x-cloak] { display: none !important; }
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-brand { font-weight: 700; color: var(--text); text-decoration: none; }
+
+.app-menu { display: flex; gap: 4px; flex: 1; }
+.app-menu a {
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+.app-menu a:hover { color: var(--accent); }
+.app-menu a[aria-current="page"] { background: var(--accent); color: #fff; }
+
+.app-user { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.9rem; }
+.app-user select {
+  padding: 4px 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.app-role { color: var(--muted); font-size: 0.85rem; }
+
+.notice {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  background: #eef4ff;
+  color: #1e3a8a;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.user-row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.user-dept { display: block; font-size: 0.9rem; color: var(--accent); }
+.user-dept[hidden] { display: none; }
+.badge-admin { background: #fde68a; }
+
+.field-check { flex-direction: row; align-items: center; gap: 8px; }
+.field-check input { width: 18px; height: 18px; }
+.user-form[hidden], .notice[hidden] { display: none; }

@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="app-header" data-page="home"></header>
   <main class="container">
-    <h1>안녕하세요 👋</h1>
-    <p class="lead">조금씩 필요한 것들을 만들어 가는 공간이에요.</p>
+    <h1>회색갈기SW 업무 공간 👋</h1>
+    <p class="lead">직원, 부서, 근태와 프로젝트를 조금씩 만들어 가는 곳이에요.</p>
 
     <ul class="menu">
       <li>
@@ -20,8 +21,14 @@
       </li>
       <li>
         <a class="menu-card" href="/users.html">
-          <span class="menu-title">사용자 관리</span>
-          <span class="menu-desc" id="user-summary">사용자를 등록하고 수정·삭제해요.</span>
+          <span class="menu-title">직원 관리</span>
+          <span class="menu-desc" id="user-summary">직원을 등록하고 직급·부서·관리자를 정해요.</span>
+        </a>
+      </li>
+      <li>
+        <a class="menu-card" href="/departments.html">
+          <span class="menu-title">부서 관리</span>
+          <span class="menu-desc" id="department-summary">부서를 만들고 팀장을 정해요.</span>
         </a>
       </li>
       <li>
@@ -38,6 +45,7 @@
       </li>
     </ul>
   </main>
+  <script src="common.js"></script>
   <script src="home.js"></script>
 </body>
 </html>
