@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>프로젝트 관리</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header" data-page="projects"></header>
+  <main class="container container-wide" x-data="projectsPage()" x-init="init()">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>프로젝트 관리</h1>
+
+    <p class="notice" x-show="!perm.createProject" x-cloak>프로젝트는 관리자와 팀장이 만들 수 있어요. 배정은 관리자, 팀장, 그 프로젝트의 PM이 바꿀 수 있어요.</p>
+
+    <details class="panel" x-show="perm.createProject" x-cloak>
+      <summary>새 프로젝트</summary>
+      <form id="add-form" class="user-form" autocomplete="off" novalidate @submit.prevent="createProject()">
+        <div class="field">
+          <label for="new-project-name">이름 <span class="required">*</span></label>
+          <input id="new-project-name" type="text" maxlength="100" placeholder="회색갈기 ERP 구축" x-model="form.name">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="new-project-type">유형 <span class="required">*</span></label>
+            <select id="new-project-type" x-model="form.type">
+              <option value="SI">SI (구축)</option>
+              <option value="SM">SM (운영·유지보수)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="new-project-status">상태</label>
+            <select id="new-project-status" x-model="form.status">
+              <template x-for="s in statuses" :key="s.code"><option :value="s.code" x-text="s.label"></option></template>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="new-project-start">시작일 <span class="required">*</span></label>
+            <input id="new-project-start" type="date" x-model="form.startDate">
+          </div>
+          <div class="field">
+            <label for="new-project-end">종료일 (비우면 미정)</label>
+            <input id="new-project-end" type="date" x-model="form.endDate">
+          </div>
+        </div>
+        <div class="field">
+          <label for="new-project-desc">설명</label>
+          <input id="new-project-desc" type="text" maxlength="500" x-model="form.description">
+        </div>
+        <button type="submit" :disabled="busy">만들기</button>
+      </form>
+    </details>
+
+    <p id="error" class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
+    <ul class="warning-list" x-show="warnings.length" x-cloak>
+      <template x-for="w in warnings" :key="w"><li x-text="'⚠ ' + w"></li></template>
+    </ul>
+
+    <div class="filter" x-show="projects.length" x-cloak>
+      <label>상태
+        <select x-model="filter">
+          <option value="">전체</option>
+          <template x-for="s in statuses" :key="s.code"><option :value="s.code" x-text="s.label"></option></template>
+        </select>
+      </label>
+      <span class="count" x-text="'총 ' + visibleProjects().length + '개'"></span>
+    </div>
+
+    <ul id="project-list" class="project-list">
+      <template x-for="p in visibleProjects()" :key="p.id">
+        <li class="project-card" :class="{ selected: selectedId === p.id }">
+          <button type="button" class="project-head" @click="select(p.id)" :aria-expanded="selectedId === p.id">
+            <span class="badge" :class="'badge-' + p.type.toLowerCase()" x-text="p.type"></span>
+            <span class="project-name" x-text="p.name"></span>
+            <span class="badge badge-status" x-text="p.statusLabel"></span>
+            <span class="project-meta" x-text="period(p.startDate, p.endDate) + ' · PM ' + (pmName(p.id) || '없음') + ' · ' + memberCount(p.id) + '명'"></span>
+          </button>
+
+          <template x-if="selectedId === p.id">
+            <section class="project-detail">
+              <p class="muted" x-show="p.description" x-text="p.description"></p>
+              <p class="notice" x-show="p.status === 'COMPLETED'">완료된 프로젝트는 읽기 전용이에요. 고치려면 상태를 먼저 바꿔 주세요.</p>
+
+              <form class="user-editor" x-show="perm.editProject" novalidate @submit.prevent="saveProject(p)">
+                <div class="field-row">
+                  <label class="field"><span>이름</span><input type="text" maxlength="100" x-model="edit.name" :disabled="p.status === 'COMPLETED'"></label>
+                  <label class="field"><span>상태</span>
+                    <select x-model="edit.status">
+                      <template x-for="s in statuses" :key="s.code"><option :value="s.code" x-text="s.label" :selected="s.code === edit.status"></option></template>
+                    </select>
+                  </label>
+                </div>
+                <div class="field-row">
+                  <label class="field"><span>유형</span>
+                    <select x-model="edit.type" :disabled="p.status === 'COMPLETED' || assignmentsOf(p.id).length > 0">
+                      <option value="SI" :selected="edit.type === 'SI'">SI</option>
+                      <option value="SM" :selected="edit.type === 'SM'">SM</option>
+                    </select>
+                  </label>
+                  <label class="field"><span>시작일</span><input type="date" x-model="edit.startDate" :disabled="p.status === 'COMPLETED'"></label>
+                  <label class="field"><span>종료일</span><input type="date" x-model="edit.endDate" :disabled="p.status === 'COMPLETED'"></label>
+                </div>
+                <label class="field"><span>설명</span><input type="text" maxlength="500" x-model="edit.description" :disabled="p.status === 'COMPLETED'"></label>
+                <div class="user-actions">
+                  <button type="submit" :disabled="busy">프로젝트 저장</button>
+                  <button type="button" class="delete-btn" @click="deleteProject(p)" x-show="assignmentsOf(p.id).length === 0">프로젝트 삭제</button>
+                </div>
+              </form>
+
+              <h2>배정 <span class="muted" x-text="assignmentsOf(p.id).length + '건'"></span></h2>
+              <table class="assign-table" x-show="assignmentsOf(p.id).length">
+                <thead><tr><th>직원</th><th>역할</th><th>투입률</th><th>기간</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="a in assignmentsOf(p.id)" :key="a.id">
+                    <tr>
+                      <td x-show="editingId !== a.id" x-text="userLabel(a.userId)"></td>
+                      <td x-show="editingId !== a.id"><span x-text="a.role === 'PM' ? 'PM' : '팀원'"></span><span class="badge badge-onsite" x-show="a.onSite">상주</span></td>
+                      <td x-show="editingId !== a.id" x-text="a.allocation + '%'"></td>
+                      <td x-show="editingId !== a.id" x-text="period(a.startDate, a.endDate)"></td>
+                      <td x-show="editingId !== a.id" class="row-actions">
+                          <template x-if="canEditAssignment(p, a)">
+                            <span>
+                              <button type="button" class="secondary-btn" @click="startEdit(a)">수정</button>
+                              <button type="button" class="delete-btn" @click="removeAssignment(a)">빼기</button>
+                            </span>
+                          </template>
+                        </td>
+                      <td x-show="editingId === a.id" colspan="5">
+                          <form class="assign-form" novalidate @submit.prevent="saveAssignment(a)" @keydown.escape.prevent="editingId = null">
+                            <strong x-text="userLabel(a.userId)"></strong>
+                            <select x-model="aedit.role" aria-label="역할">
+                              <option value="MEMBER" :selected="aedit.role === 'MEMBER'">팀원</option>
+                              <option value="PM" :selected="aedit.role === 'PM'">PM</option>
+                            </select>
+                            <label class="inline" x-show="p.type === 'SI'"><input type="checkbox" x-model="aedit.onSite"> 상주</label>
+                            <input type="number" min="1" max="100" x-model.number="aedit.allocation" aria-label="투입률" class="pct"> %
+                            <input type="date" x-model="aedit.startDate" aria-label="시작일">
+                            <input type="date" x-model="aedit.endDate" aria-label="종료일">
+                            <button type="submit" :disabled="busy">저장</button>
+                            <button type="button" class="secondary-btn" @click="editingId = null">취소</button>
+                          </form>
+                        </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p class="empty" x-show="assignmentsOf(p.id).length === 0">아직 배정된 직원이 없어요.</p>
+
+              <form class="assign-form" x-show="canAddAssignment(p)" novalidate @submit.prevent="addAssignment(p)">
+                <select x-model.number="aform.userId" aria-label="직원">
+                  <option value="0">직원 선택</option>
+                  <template x-for="u in users" :key="u.id"><option :value="u.id" x-text="userLabel(u.id)"></option></template>
+                </select>
+                <select x-model="aform.role" aria-label="역할">
+                  <option value="MEMBER">팀원</option>
+                  <option value="PM">PM</option>
+                </select>
+                <label class="inline" x-show="p.type === 'SI'"><input type="checkbox" x-model="aform.onSite"> 상주</label>
+                <input type="number" min="1" max="100" x-model.number="aform.allocation" aria-label="투입률" class="pct"> %
+                <input type="date" x-model="aform.startDate" aria-label="시작일">
+                <input type="date" x-model="aform.endDate" aria-label="종료일">
+                <button type="submit" :disabled="busy">배정</button>
+              </form>
+            </section>
+          </template>
+        </li>
+      </template>
+    </ul>
+    <p id="empty" class="empty" x-show="loaded && projects.length === 0" x-cloak>등록된 프로젝트가 없습니다.</p>
+  </main>
+  <script src="common.js"></script>
+  <script src="projects.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
+</body>
+</html>

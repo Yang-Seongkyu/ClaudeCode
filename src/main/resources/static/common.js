@@ -56,6 +56,7 @@
     { page: 'home', href: '/', label: '홈' },
     { page: 'users', href: '/users.html', label: '직원' },
     { page: 'departments', href: '/departments.html', label: '부서' },
+    { page: 'projects', href: '/projects.html', label: '프로젝트' },
     { page: 'todo', href: '/todo.html', label: '할 일' }
   ];
 

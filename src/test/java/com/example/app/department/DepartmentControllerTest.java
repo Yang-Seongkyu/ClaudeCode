@@ -41,6 +41,8 @@ class DepartmentControllerTest {
     @BeforeEach
     @AfterEach
     void clearDatabase() {
+        jdbc.update("DELETE FROM project_assignments");
+        jdbc.update("DELETE FROM projects");
         jdbc.update("UPDATE users SET department_id = NULL");
         jdbc.update("UPDATE departments SET parent_id = NULL, leader_id = NULL");
         jdbc.update("DELETE FROM departments");

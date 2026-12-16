@@ -22,7 +22,7 @@ class CommonLayoutTest {
 
     @Test
     void everyPageHasTheHeaderAndLoadsCommonScript() throws Exception {
-        for (String page : new String[] {"/index.html", "/users.html", "/todo.html", "/departments.html"}) {
+        for (String page : new String[] {"/index.html", "/users.html", "/todo.html", "/departments.html", "/projects.html"}) {
             String html = body(page, "text/html");
             assertThat(html).as(page).contains("<header class=\"app-header\"", "<script src=\"common.js\"></script>");
         }
@@ -31,7 +31,7 @@ class CommonLayoutTest {
     @Test
     void commonScriptDrawsMenuAndUserPicker() throws Exception {
         String js = body("/common.js", "text/javascript");
-        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/todo.html'", "'current-user'",
+        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/projects.html'", "'/todo.html'", "'current-user'",
                 "'/departments'", "app:user-changed");
     }
 
@@ -53,8 +53,17 @@ class CommonLayoutTest {
     }
 
     @Test
-    void indexLinksToDepartmentsPage() throws Exception {
-        assertThat(body("/index.html", "text/html")).contains("href=\"/departments.html\"");
+    void indexLinksToDepartmentsAndProjectsPages() throws Exception {
+        assertThat(body("/index.html", "text/html")).contains("href=\"/departments.html\"", "href=\"/projects.html\"");
+    }
+
+    @Test
+    void projectsPageUsesAlpineComponent() throws Exception {
+        String html = body("/projects.html", "text/html");
+        assertThat(html).contains("<title>프로젝트 관리</title>", "x-data=\"projectsPage()\"",
+                "<script src=\"projects.js\"></script>");
+        assertThat(body("/projects.js", "text/javascript")).contains("function projectsPage()", "'/projects'",
+                "'/assignments'");
     }
 
     private String body(String path, String contentType) throws Exception {
