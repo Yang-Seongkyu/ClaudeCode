@@ -131,6 +131,31 @@ function projectsPage() {
       return u ? u.name + (u.gradeLabel ? ' ' + u.gradeLabel : '') : '직원 ' + id;
     },
 
+    // 전체 투입률: the highest total, on any one day of assignment a, of everything that
+    // person is assigned to (all projects). Dates are inclusive; an empty end date is open-ended.
+    // Totals only change on a start date, so checking each start inside a's period is enough.
+    loadOf(a) {
+      const END = '9999-12-31';
+      const aEnd = a.endDate || END;
+      const mine = this.assignments.filter(x => x.userId === a.userId
+          && x.startDate <= aEnd && (x.endDate || END) >= a.startDate);
+      const days = new Set([a.startDate]);
+      mine.forEach(x => { if (x.startDate > a.startDate) days.add(x.startDate); });
+      let peak = 0;
+      days.forEach(d => {
+        const total = mine.filter(x => x.startDate <= d && (x.endDate || END) >= d)
+            .reduce((sum, x) => sum + x.allocation, 0);
+        peak = Math.max(peak, total);
+      });
+      const parts = mine.map(x => this.projectName(x.projectId) + ' ' + x.allocation + '%');
+      return { peak, over: peak > 100, others: mine.length > 1, detail: parts.join(' + ') };
+    },
+
+    projectName(id) {
+      const p = this.projects.find(x => x.id === id);
+      return p ? p.name : '프로젝트 ' + id;
+    },
+
     period(start, end) {
       return start + ' ~ ' + (end || '미정');
     },
