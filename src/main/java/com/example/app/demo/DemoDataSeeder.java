@@ -54,7 +54,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Fills an empty database with sample data for 회색갈기SW: 15 employees in 3 departments, 4 customers,
+ * Fills an empty database with sample data for 회색갈기SW: 20 employees in 4 departments, 4 customers,
  * 6 projects (each with its automatic 프로젝트 번호; one 사내) with 16 assignments and 8 contracts, and attendance from the first day of last month up to yesterday
  * (so last month's board has no empty 결근 days). Dates are counted back from today, so the
  * data always looks current.
@@ -137,6 +137,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         departmentService.update(dept.get("경영지원팀"), new DepartmentUpdateRequest(null, null, u.get("마리우스")));
         departmentService.update(dept.get("개발1팀"), new DepartmentUpdateRequest(null, null, u.get("웅카")));
         departmentService.update(dept.get("개발2팀"), new DepartmentUpdateRequest(null, null, u.get("데미안")));
+        departmentService.update(dept.get("UI/UX팀"), new DepartmentUpdateRequest(null, null, u.get("엘로웬")));
         seedHolidays();
         seedProjects(u, seedCustomers());
         seedAttendance(u);
@@ -145,7 +146,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private Map<String, Long> seedDepartments() {
         Map<String, Long> ids = new LinkedHashMap<>();
-        for (String name : List.of("경영지원팀", "개발1팀", "개발2팀")) {
+        for (String name : List.of("경영지원팀", "개발1팀", "개발2팀", "UI/UX팀")) {
             Department d = departmentService.create(new DepartmentRequest(name, null, null));
             ids.put(name, d.getId());
         }
@@ -157,7 +158,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     static final List<String> NAMES = List.of("클리프", "웅카", "데미안", "나이라", "얀", "마리우스", "드웨인",
-            "엘라이", "엔드류", "디에데릭", "마티아스", "칼", "로니", "콘래드", "윈스턴");
+            "엘라이", "엔드류", "디에데릭", "마티아스", "칼", "로니", "콘래드", "윈스턴", "엘로웬", "리셀리아", "바리",
+            "아레시엘", "실비아");
 
     private Map<String, Long> seedUsers(Map<String, Long> dept) {
         List<Person> people = List.of(
@@ -175,7 +177,12 @@ public class DemoDataSeeder implements ApplicationRunner {
                 new Person("칼", "carl", JobGrade.STAFF, "개발2팀", "QA", false),
                 new Person("로니", "ronnie", JobGrade.STAFF, "개발2팀", "프론트엔드 개발", false),
                 new Person("콘래드", "conrad", JobGrade.ASSISTANT_MANAGER, "개발1팀", "인프라·DevOps", false),
-                new Person("윈스턴", "winston", JobGrade.STAFF, null, "회계 (계약직, 부서 미정)", false));
+                new Person("윈스턴", "winston", JobGrade.STAFF, null, "회계 (계약직, 부서 미정)", false),
+                new Person("엘로웬", "elowen", JobGrade.DEPUTY_GENERAL_MANAGER, "UI/UX팀", "UX 총괄", false),
+                new Person("리셀리아", "lisellia", JobGrade.ASSISTANT_MANAGER, "UI/UX팀", "UI 디자인", false),
+                new Person("바리", "vari", JobGrade.SENIOR_STAFF, "UI/UX팀", "UX 리서치", false),
+                new Person("아레시엘", "ariesiel", JobGrade.STAFF, "UI/UX팀", "웹 퍼블리싱", false),
+                new Person("실비아", "silvia", JobGrade.INTERN, "UI/UX팀", "UI 디자인 (인턴)", false));
         Map<String, Long> ids = new LinkedHashMap<>();
         int n = 1;
         for (Person p : people) {
@@ -282,6 +289,15 @@ public class DemoDataSeeder implements ApplicationRunner {
         assign(groupware, u.get("엔드류"), AssignmentRole.MEMBER, false, 50, shop.getEndDate().plusDays(1),
                 groupware.getEndDate());
 
+        // UI/UX팀: mostly on the groupware app; 바리 also on the shop SM (ends soon, nothing next),
+        // 아레시엘 publishes for the ERP screens, 실비아 (인턴) joined the groupware team this month.
+        assign(groupware, u.get("엘로웬"), AssignmentRole.MEMBER, false, 30);
+        assign(groupware, u.get("리셀리아"), AssignmentRole.MEMBER, false, 70);
+        assign(groupware, u.get("바리"), AssignmentRole.MEMBER, false, 50);
+        assign(shop, u.get("바리"), AssignmentRole.MEMBER, false, 50, month, shop.getEndDate());
+        assign(erp, u.get("아레시엘"), AssignmentRole.MEMBER, false, 50);
+        assign(groupware, u.get("실비아"), AssignmentRole.MEMBER, false, 50, month, groupware.getEndDate());
+
         seedContracts(logistics, pos);
     }
 
@@ -381,6 +397,12 @@ public class DemoDataSeeder implements ApplicationRunner {
                             in = LocalTime.of(9, 40, 0); // fixed below through an approved correction
                         }
                     }
+                    case "실비아" -> { // the intern is late once
+                        if (d.equals(workdays.get(w - 5))) {
+                            in = LocalTime.of(9, 12, 40);
+                        }
+                    }
+                    case "바리" -> vacationDay = d.equals(workdays.get(w - 11));
                     case "마티아스" -> {
                         if (d.equals(pendingDay)) {
                             in = LocalTime.of(9, 17, 30); // a pending correction asks to fix this

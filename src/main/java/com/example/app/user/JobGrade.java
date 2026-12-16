@@ -13,6 +13,7 @@ import java.util.Optional;
  * {@link #rank()} gives the order for sorting and display.
  */
 public enum JobGrade {
+    INTERN("인턴"),
     STAFF("사원"),
     SENIOR_STAFF("주임"),
     ASSISTANT_MANAGER("대리"),
