@@ -238,7 +238,9 @@ public class ContractService {
     private List<String> warnings(Contract saved, Project project) {
         List<String> warnings = new ArrayList<>();
         boolean beforeProject = saved.getStartDate().isBefore(project.getStartDate());
-        boolean afterProject = project.getEndDate() != null && saved.getEndDate().isAfter(project.getEndDate());
+        // 하자보수 runs after the project by nature, so only its start is checked.
+        boolean afterProject = saved.getKind() != ContractKind.WARRANTY && project.getEndDate() != null
+                && saved.getEndDate().isAfter(project.getEndDate());
         if (beforeProject || afterProject) {
             warnings.add("계약 기간이 프로젝트 기간(" + period(project.getStartDate(), project.getEndDate())
                     + ")을 벗어납니다.");

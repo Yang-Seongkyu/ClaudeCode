@@ -6,6 +6,11 @@
 //   edit project ...................... 관리자, or the 팀장 who created it
 //   add / change / remove assignments . whoever may edit the project, or that project's PM
 //   a PM can't change their own assignment (a 팀장 or 관리자 does that)
+//   add / change / terminate contracts  관리자
+//   see contract amounts .............. 관리자, the project's current PM, and the 담당 팀장
+//                                       (팀장 of the PM's department; with no PM, the 팀장 who created it)
+//   everyone sees the customer, contract periods and states
+// A new SM term (재계약) is a new project with its own 프로젝트 번호, not another contract here.
 // While no admin exists (setup mode), everyone may do everything.
 function projectsPage() {
   'use strict';
@@ -18,7 +23,37 @@ function projectsPage() {
   ];
 
   function emptyProjectForm() {
-    return { name: '', type: 'SI', status: 'PLANNED', startDate: '', endDate: '', description: '' };
+    return { name: '', type: 'SI', status: 'PLANNED', startDate: '', endDate: '', description: '', customerId: 0 };
+  }
+
+  const KINDS = [
+    { code: 'INITIAL', label: '최초' },
+    { code: 'CHANGE', label: '변경' },
+    { code: 'WARRANTY', label: '하자보수' }
+  ];
+
+  const CONTRACT_STATUSES = [
+    { code: 'NEGOTIATING', label: '협의 중' },
+    { code: 'SIGNED', label: '체결' },
+    { code: 'TERMINATED', label: '해지' }
+  ];
+
+  // Today in Asia/Seoul as YYYY-MM-DD, to compare with the API's dates.
+  function today() {
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  }
+
+  function addDays(date, days) {
+    const d = new Date(date + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function emptyContractForm() {
+    return {
+      kind: 'INITIAL', parentContractId: 0, name: '', status: 'NEGOTIATING', signedDate: '',
+      startDate: '', endDate: '', amount: '', terminatedDate: '', memo: ''
+    };
   }
 
   function emptyAssignmentForm() {
@@ -27,8 +62,15 @@ function projectsPage() {
 
   return {
     statuses: STATUSES,
+    kinds: KINDS,
+    contractStatuses: CONTRACT_STATUSES,
     projects: [],
     assignments: [],
+    customers: [],
+    contracts: [],
+    cform: emptyContractForm(),
+    ceditId: null,
+    cedit: {},
     users: [],
     loaded: false,
     busy: false,
@@ -54,13 +96,18 @@ function projectsPage() {
       });
       await this.load();
       this.loaded = true;
+      // /projects.html#12 opens project 12 (links from the customers page).
+      const fromHash = Number(window.location.hash.slice(1));
+      if (fromHash && this.selectedId !== fromHash && this.projects.some(p => p.id === fromHash)) this.select(fromHash);
     },
 
     async load() {
       try {
-        [this.projects, this.assignments] = await Promise.all([
+        [this.projects, this.assignments, this.customers, this.contracts] = await Promise.all([
           App.api('GET', '/projects'),
-          App.api('GET', '/assignments')
+          App.api('GET', '/assignments'),
+          App.api('GET', '/customers'),
+          App.api('GET', '/contracts')
         ]);
       } catch (e) {
         this.error = '프로젝트 목록을 불러오지 못했어요. ' + e.message;
@@ -104,6 +151,138 @@ function projectsPage() {
       return this.isPmOf(project) && Boolean(me) && a.userId !== me.id;
     },
 
+    // ----- customers and contracts -----
+
+    customerName(id) {
+      const c = this.customers.find(x => x.id === id);
+      return c ? c.name : '';
+    },
+
+    contractsOf(projectId) {
+      return this.contracts.filter(c => c.projectId === projectId);
+    },
+
+    canManageContracts() {
+      return this.perm.admin;
+    },
+
+    // 관리자, current PM, or the 담당 팀장 (팀장 of the PM's department; with no PM, the creating 팀장).
+    canSeeAmount(project) {
+      if (this.perm.admin) return true;
+      const me = this.me();
+      if (!me) return false;
+      if (this.isPmOf(project)) return true;
+      const pm = this.assignmentsOf(project.id).find(a => a.role === 'PM');
+      if (pm) {
+        const pmUser = this.users.find(u => u.id === pm.userId);
+        const dept = pmUser && App.departments().find(d => d.id === pmUser.departmentId);
+        return Boolean(dept && dept.leaderId === me.id);
+      }
+      return this.perm.leader && project.createdBy === me.id;
+    },
+
+    // The customer can change only while every contract is still 협의 중.
+    customerLocked(project) {
+      return this.contractsOf(project.id).some(c => c.status !== 'NEGOTIATING');
+    },
+
+    // Current signed contracts: the latest signed change replaces its original.
+    currentContracts(projectId) {
+      return this.contractsOf(projectId).filter(c => c.status === 'SIGNED' && !c.superseded);
+    },
+
+    contractTotal(projectId) {
+      return this.currentContracts(projectId).reduce((sum, c) => sum + (c.amount || 0), 0);
+    },
+
+    won(amount) {
+      return amount === null || amount === undefined ? '미정' : amount.toLocaleString('ko-KR') + '원';
+    },
+
+    // "계약 없음" for a running project with no signed contract covering today; "곧 만료" when the one(s)
+    // covering today all end within 30 days.
+    contractAlert(project) {
+      if (project.status !== 'IN_PROGRESS') return '';
+      const t = today();
+      const covering = this.currentContracts(project.id).filter(c => c.startDate <= t && c.endDate >= t);
+      if (covering.length === 0) return '계약 없음';
+      const lastEnd = covering.map(c => c.endDate).sort().pop();
+      return lastEnd <= addDays(t, 30) ? '곧 만료' : '';
+    },
+
+    contractState(c) {
+      if (c.status === 'NEGOTIATING' && c.endDate < today()) return '협의 중 (기간 지남)';
+      if (c.status === 'TERMINATED') return '해지 ' + (c.terminatedDate || '');
+      if (c.status === 'SIGNED' && c.endDate < today()) return '체결 (종료)';
+      return c.statusLabel;
+    },
+
+    contractLabel(id) {
+      const c = this.contracts.find(x => x.id === id);
+      return c ? c.kindLabel + ' · ' + c.name : '계약 ' + id;
+    },
+
+    parentChoices(projectId, selfId) {
+      return this.contractsOf(projectId).filter(c => c.kind !== 'CHANGE' && c.id !== selfId);
+    },
+
+    contractBody(f, original) {
+      const body = {};
+      const changed = (key, value) => !original || value !== (original[key] === null ? '' : original[key]);
+      if (changed('kind', f.kind)) body.kind = f.kind;
+      if (f.kind === 'CHANGE' && f.parentContractId && (!original || f.parentContractId !== original.parentContractId)) {
+        body.parentContractId = f.parentContractId;
+      }
+      if (changed('name', f.name.trim())) body.name = f.name.trim();
+      if (changed('status', f.status)) body.status = f.status;
+      ['startDate', 'endDate'].forEach(k => { if (f[k] && changed(k, f[k])) body[k] = f[k]; });
+      if (changed('signedDate', f.signedDate)) {
+        if (f.signedDate) body.signedDate = f.signedDate; else body.clearSignedDate = true;
+      }
+      const amount = f.amount === '' || f.amount === null ? null : Number(f.amount);
+      if (!original || amount !== original.amount) {
+        if (amount === null) { if (original) body.clearAmount = true; } else body.amount = amount;
+      }
+      if (f.status === 'TERMINATED' && f.terminatedDate && changed('terminatedDate', f.terminatedDate)) {
+        body.terminatedDate = f.terminatedDate;
+      }
+      if (changed('memo', f.memo.trim())) body.memo = f.memo.trim();
+      return body;
+    },
+
+    async addContract(p) {
+      const f = this.cform;
+      if (!f.name.trim()) { this.error = '계약명을 입력하세요.'; return; }
+      if (!f.startDate || !f.endDate) { this.error = '계약 시작일과 종료일을 입력하세요.'; return; }
+      if (f.kind === 'CHANGE' && !f.parentContractId) { this.error = '변경 계약은 원계약을 고르세요.'; return; }
+      const body = this.contractBody(f, null);
+      if (!body.memo) delete body.memo;
+      if (await this.run(() => App.api('POST', '/projects/' + p.id + '/contracts', body))) {
+        this.cform = emptyContractForm();
+      }
+    },
+
+    startContractEdit(c) {
+      this.error = '';
+      this.cedit = {
+        kind: c.kind, parentContractId: c.parentContractId || 0, name: c.name, status: c.status,
+        signedDate: c.signedDate || '', startDate: c.startDate, endDate: c.endDate,
+        amount: c.amount === null ? '' : c.amount, terminatedDate: c.terminatedDate || '', memo: c.memo || ''
+      };
+      this.ceditId = c.id;
+    },
+
+    async saveContract(c) {
+      const body = this.contractBody(this.cedit, c);
+      if (Object.keys(body).length === 0) { this.ceditId = null; return; }
+      if (await this.run(() => App.api('PATCH', '/contracts/' + c.id, body))) this.ceditId = null;
+    },
+
+    async deleteContract(c) {
+      if (!window.confirm('"' + c.name + '" 계약을 삭제할까요? 체결된 계약은 삭제 대신 해지해 주세요.')) return;
+      await this.run(() => App.api('DELETE', '/contracts/' + c.id));
+    },
+
     visibleProjects() {
       return this.filter ? this.projects.filter(p => p.status === this.filter) : this.projects;
     },
@@ -138,9 +317,11 @@ function projectsPage() {
     select(id) {
       this.selectedId = this.selectedId === id ? null : id;
       this.editingId = null;
+      this.ceditId = null;
       this.error = '';
       this.warnings = [];
       this.aform = emptyAssignmentForm();
+      this.cform = emptyContractForm();
       if (this.selectedId !== null) this.resetEdit();
     },
 
@@ -149,7 +330,8 @@ function projectsPage() {
       if (!p) return;
       this.edit = {
         name: p.name, type: p.type, status: p.status,
-        startDate: p.startDate, endDate: p.endDate || '', description: p.description || ''
+        startDate: p.startDate, endDate: p.endDate || '', description: p.description || '',
+        customerId: p.customerId || 0
       };
       if (!this.aform.startDate) {
         this.aform.startDate = p.startDate;
@@ -184,6 +366,7 @@ function projectsPage() {
       if (this.currentUserId) body.createdBy = this.currentUserId;
       if (f.endDate) body.endDate = f.endDate;
       if (f.description.trim()) body.description = f.description.trim();
+      if (f.customerId) body.customerId = f.customerId;
       let created = null;
       const ok = await this.run(async () => { created = await App.api('POST', '/projects', body); return created; });
       if (ok) {
@@ -206,6 +389,10 @@ function projectsPage() {
           else changes.clearEndDate = true;
         }
         if (e.description.trim() !== (p.description || '')) changes.description = e.description.trim();
+        if (e.customerId !== (p.customerId || 0)) {
+          if (e.customerId) changes.customerId = e.customerId;
+          else changes.clearCustomer = true;
+        }
       }
       if (Object.keys(changes).length === 0) return;
       await this.run(() => App.api('PATCH', '/projects/' + p.id, changes));

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>고객사 관리</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header" data-page="customers"></header>
+  <main class="container" x-data="customersPage()" x-init="init()">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>고객사 관리</h1>
+
+    <p class="notice" x-show="!perm.add" x-cloak>고객사는 관리자와 팀장이 등록할 수 있어요. 계약은 프로젝트 화면에서 관리자가 관리해요.</p>
+
+    <details class="panel" x-show="perm.add" x-cloak>
+      <summary>새 고객사</summary>
+      <form id="add-form" class="user-form" autocomplete="off" novalidate @submit.prevent="add()">
+        <div class="field">
+          <label for="new-customer-name">고객사 이름 <span class="required">*</span></label>
+          <input id="new-customer-name" type="text" maxlength="100" placeholder="파이웰 은행" x-model="form.name">
+        </div>
+        <div class="field">
+          <label for="new-customer-bn">사업자등록번호</label>
+          <input id="new-customer-bn" type="text" maxlength="12" placeholder="123-45-67890" x-model="form.businessNumber">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="new-customer-contact">담당자</label>
+            <input id="new-customer-contact" type="text" maxlength="50" x-model="form.contactName">
+          </div>
+          <div class="field">
+            <label for="new-customer-phone">연락처</label>
+            <input id="new-customer-phone" type="text" maxlength="30" x-model="form.contactPhone">
+          </div>
+        </div>
+        <div class="field">
+          <label for="new-customer-email">담당자 이메일</label>
+          <input id="new-customer-email" type="email" maxlength="100" x-model="form.contactEmail">
+        </div>
+        <div class="field">
+          <label for="new-customer-memo">메모</label>
+          <input id="new-customer-memo" type="text" maxlength="500" x-model="form.memo">
+        </div>
+        <button type="submit" :disabled="busy">등록</button>
+      </form>
+    </details>
+
+    <p id="error" class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
+
+    <section class="panel" x-show="expiring.length" x-cloak>
+      <h2>30일 안에 끝나는 계약 <span class="muted" x-text="expiring.length + '건'"></span></h2>
+      <ul class="plain-list">
+        <template x-for="c in expiring" :key="c.id">
+          <li>
+            <a :href="'/projects.html#' + c.projectId" x-text="c.projectName"></a>
+            <span x-text="' · ' + c.customerName + ' · ' + c.name + ' · ' + c.endDate + ' 종료'"></span>
+          </li>
+        </template>
+      </ul>
+    </section>
+
+    <p class="count" x-show="customers.length > 0" x-text="'총 ' + customers.length + '곳'" x-cloak></p>
+    <ul id="customer-list" class="user-list">
+      <template x-for="c in customers" :key="c.id">
+        <li class="user-item" :class="{ editing: editingId === c.id }">
+          <template x-if="editingId !== c.id">
+            <div class="user-row">
+              <div class="user-info">
+                <span class="user-name" x-text="c.name"></span>
+                <span class="user-job" x-text="contactOf(c)"></span>
+                <span class="user-meta" x-text="metaOf(c)"></span>
+                <span class="user-meta" x-show="c.memo" x-text="c.memo"></span>
+              </div>
+              <div class="user-actions" x-show="perm.add">
+                <button type="button" class="secondary-btn" @click="startEdit(c)">수정</button>
+                <button type="button" class="delete-btn" x-show="perm.admin && projectsOf(c.id).length === 0" @click="remove(c)">삭제</button>
+              </div>
+            </div>
+          </template>
+          <template x-if="editingId === c.id">
+            <form class="user-editor" novalidate :aria-label="c.name + ' 수정'" @submit.prevent="save(c)" @keydown.escape.prevent="editingId = null">
+              <label class="field"><span>고객사 이름</span>
+                <input type="text" maxlength="100" x-model="edit.name" :disabled="!perm.admin" x-init="$el.focus()">
+              </label>
+              <label class="field"><span>사업자등록번호</span>
+                <input type="text" maxlength="12" x-model="edit.businessNumber" :disabled="!perm.admin">
+              </label>
+              <div class="field-row">
+                <label class="field"><span>담당자</span><input type="text" maxlength="50" x-model="edit.contactName"></label>
+                <label class="field"><span>연락처</span><input type="text" maxlength="30" x-model="edit.contactPhone"></label>
+              </div>
+              <label class="field"><span>담당자 이메일</span><input type="email" maxlength="100" x-model="edit.contactEmail"></label>
+              <label class="field"><span>메모</span><input type="text" maxlength="500" x-model="edit.memo"></label>
+              <p class="muted" x-show="!perm.admin">이름과 사업자등록번호는 관리자만 고칠 수 있어요.</p>
+              <div class="user-actions">
+                <button type="submit" :disabled="busy">저장</button>
+                <button type="button" class="secondary-btn" @click="editingId = null">취소</button>
+              </div>
+            </form>
+          </template>
+        </li>
+      </template>
+    </ul>
+    <p id="empty" class="empty" x-show="loaded && customers.length === 0" x-cloak>등록된 고객사가 없습니다.</p>
+  </main>
+  <script src="common.js"></script>
+  <script src="customers.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
+</body>
+</html>

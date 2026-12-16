@@ -47,6 +47,14 @@
           </div>
         </div>
         <div class="field">
+          <label for="new-project-customer">고객사</label>
+          <select id="new-project-customer" x-model.number="form.customerId">
+            <option value="0">미정</option>
+            <template x-for="c in customers" :key="c.id"><option :value="c.id" x-text="c.name"></option></template>
+          </select>
+        </div>
+        <p class="muted">프로젝트 번호(예: 2027-SM-001)는 시작 연도와 유형으로 자동으로 붙어요. SM 재계약은 새 프로젝트로 만들어 주세요.</p>
+        <div class="field">
           <label for="new-project-desc">설명</label>
           <input id="new-project-desc" type="text" maxlength="500" x-model="form.description">
         </div>
@@ -74,9 +82,11 @@
         <li class="project-card" :class="{ selected: selectedId === p.id }">
           <button type="button" class="project-head" @click="select(p.id)" :aria-expanded="selectedId === p.id">
             <span class="badge" :class="'badge-' + p.type.toLowerCase()" x-text="p.type"></span>
+            <span class="project-code" x-text="p.code"></span>
             <span class="project-name" x-text="p.name"></span>
             <span class="badge badge-status" x-text="p.statusLabel"></span>
-            <span class="project-meta" x-text="period(p.startDate, p.endDate) + ' · PM ' + (pmName(p.id) || '없음') + ' · ' + memberCount(p.id) + '명'"></span>
+            <span class="badge badge-alert" x-show="contractAlert(p)" x-text="contractAlert(p)"></span>
+            <span class="project-meta" x-text="(p.customerId ? customerName(p.customerId) : '고객사 미정') + ' · ' + period(p.startDate, p.endDate) + ' · PM ' + (pmName(p.id) || '없음') + ' · ' + memberCount(p.id) + '명'"></span>
           </button>
 
           <template x-if="selectedId === p.id">
@@ -104,12 +114,93 @@
                   <label class="field"><span>시작일</span><input type="date" x-model="edit.startDate" :disabled="p.status === 'COMPLETED'"></label>
                   <label class="field"><span>종료일</span><input type="date" x-model="edit.endDate" :disabled="p.status === 'COMPLETED'"></label>
                 </div>
+                <label class="field"><span>고객사</span>
+                  <select x-model.number="edit.customerId" :disabled="p.status === 'COMPLETED' || customerLocked(p)">
+                    <option value="0" :selected="!edit.customerId">미정</option>
+                    <template x-for="c in customers" :key="c.id"><option :value="c.id" x-text="c.name" :selected="c.id === edit.customerId"></option></template>
+                  </select>
+                </label>
+                <p class="muted" x-show="customerLocked(p)">체결·해지된 계약이 있어 고객사를 바꿀 수 없어요.</p>
                 <label class="field"><span>설명</span><input type="text" maxlength="500" x-model="edit.description" :disabled="p.status === 'COMPLETED'"></label>
                 <div class="user-actions">
                   <button type="submit" :disabled="busy">프로젝트 저장</button>
                   <button type="button" class="delete-btn" @click="deleteProject(p)" x-show="assignmentsOf(p.id).length === 0">프로젝트 삭제</button>
                 </div>
               </form>
+
+              <h2>계약 <span class="muted" x-text="contractsOf(p.id).length + '건'"></span>
+                <span class="muted" x-show="canSeeAmount(p) && contractsOf(p.id).length" x-text="' · 현재 체결 금액 ' + won(contractTotal(p.id)) + ' (부가세 별도)'"></span></h2>
+              <p class="muted" x-show="!p.customerId">고객사를 정하면 계약을 추가할 수 있어요.</p>
+              <table class="assign-table" x-show="contractsOf(p.id).length">
+                <thead><tr><th>종류</th><th>계약명</th><th>상태</th><th>기간</th><th x-show="canSeeAmount(p)">금액</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="c in contractsOf(p.id)" :key="c.id">
+                    <tr :class="{ superseded: c.superseded }">
+                      <td x-show="ceditId !== c.id" x-text="c.kindLabel"></td>
+                      <td x-show="ceditId !== c.id">
+                        <span x-text="c.name"></span>
+                        <span class="muted" x-show="c.parentContractId" x-text="' ← ' + contractLabel(c.parentContractId)"></span>
+                        <span class="muted" x-show="c.superseded"> (변경됨)</span>
+                      </td>
+                      <td x-show="ceditId !== c.id" x-text="contractState(c)"></td>
+                      <td x-show="ceditId !== c.id" x-text="period(c.startDate, c.endDate)"></td>
+                      <td x-show="ceditId !== c.id && canSeeAmount(p)" x-text="won(c.amount)"></td>
+                      <td x-show="ceditId !== c.id" class="row-actions">
+                        <span x-show="canManageContracts()">
+                          <button type="button" class="secondary-btn" @click="startContractEdit(c)">수정</button>
+                          <button type="button" class="delete-btn" x-show="c.status === 'NEGOTIATING'" @click="deleteContract(c)">삭제</button>
+                        </span>
+                      </td>
+                      <td x-show="ceditId === c.id" colspan="6">
+                        <form class="assign-form contract-form" novalidate @submit.prevent="saveContract(c)" @keydown.escape.prevent="ceditId = null">
+                          <select x-model="cedit.kind" aria-label="계약 종류">
+                            <template x-for="k in kinds" :key="k.code"><option :value="k.code" x-text="k.label" :selected="k.code === cedit.kind"></option></template>
+                          </select>
+                          <select x-model.number="cedit.parentContractId" aria-label="원계약" x-show="cedit.kind === 'CHANGE'">
+                            <option value="0">원계약 선택</option>
+                            <template x-for="o in parentChoices(p.id, c.id)" :key="o.id"><option :value="o.id" x-text="contractLabel(o.id)" :selected="o.id === cedit.parentContractId"></option></template>
+                          </select>
+                          <input type="text" maxlength="100" x-model="cedit.name" aria-label="계약명">
+                          <select x-model="cedit.status" aria-label="상태">
+                            <template x-for="s in contractStatuses" :key="s.code"><option :value="s.code" x-text="s.label" :selected="s.code === cedit.status"></option></template>
+                          </select>
+                          <label class="inline" x-show="cedit.status === 'TERMINATED'">해지일 <input type="date" x-model="cedit.terminatedDate"></label>
+                          <label class="inline">계약일 <input type="date" x-model="cedit.signedDate"></label>
+                          <label class="inline">기간 <input type="date" x-model="cedit.startDate" aria-label="계약 시작일"></label>
+                          <label class="inline">~ <input type="date" x-model="cedit.endDate" aria-label="계약 종료일"></label>
+                          <input type="number" min="0" step="1" x-model="cedit.amount" aria-label="금액(원, 부가세 별도)" placeholder="금액(원)">
+                          <input type="text" maxlength="500" x-model="cedit.memo" aria-label="메모" placeholder="메모 (해지 사유 등)">
+                          <button type="submit" :disabled="busy">저장</button>
+                          <button type="button" class="secondary-btn" @click="ceditId = null">취소</button>
+                        </form>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p class="empty" x-show="p.customerId && contractsOf(p.id).length === 0">아직 계약이 없어요.</p>
+
+              <form class="assign-form contract-form" x-show="canManageContracts() && p.customerId" novalidate @submit.prevent="addContract(p)">
+                <select x-model="cform.kind" aria-label="계약 종류">
+                  <template x-for="k in kinds.filter(k => p.status !== 'COMPLETED' || k.code === 'WARRANTY')" :key="k.code"><option :value="k.code" x-text="k.label"></option></template>
+                </select>
+                <select x-model.number="cform.parentContractId" aria-label="원계약" x-show="cform.kind === 'CHANGE'">
+                  <option value="0">원계약 선택</option>
+                  <template x-for="o in parentChoices(p.id, null)" :key="o.id"><option :value="o.id" x-text="contractLabel(o.id)"></option></template>
+                </select>
+                <input type="text" maxlength="100" x-model="cform.name" aria-label="계약명" placeholder="계약명">
+                <select x-model="cform.status" aria-label="상태">
+                  <option value="NEGOTIATING">협의 중</option>
+                  <option value="SIGNED">체결</option>
+                </select>
+                <label class="inline">계약일 <input type="date" x-model="cform.signedDate"></label>
+                <label class="inline">기간 <input type="date" x-model="cform.startDate" aria-label="계약 시작일"></label>
+                <label class="inline">~ <input type="date" x-model="cform.endDate" aria-label="계약 종료일"></label>
+                <input type="number" min="0" step="1" x-model="cform.amount" aria-label="금액(원, 부가세 별도)" placeholder="금액(원, 부가세 별도)">
+                <input type="text" maxlength="500" x-model="cform.memo" aria-label="메모" placeholder="메모">
+                <button type="submit" :disabled="busy">계약 추가</button>
+              </form>
+              <p class="muted" x-show="canManageContracts() && cform.kind === 'CHANGE'">변경 계약에는 변경 후 총액을 적어요. 체결되면 원계약 금액 대신 이 금액이 합계에 들어가요.</p>
 
               <h2>배정 <span class="muted" x-text="assignmentsOf(p.id).length + '건'"></span></h2>
               <table class="assign-table" x-show="assignmentsOf(p.id).length">
