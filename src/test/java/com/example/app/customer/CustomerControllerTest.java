@@ -10,8 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.app.attendance.WorkClock;
+import com.example.app.project.Project;
+import com.example.app.project.ProjectRepository;
+import com.example.app.project.ProjectStatus;
+import com.example.app.project.ProjectType;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +41,11 @@ class CustomerControllerTest {
 
     @Autowired
     private WorkClock clock;
+
+    @Autowired
+    private ProjectRepository projects;
+
+    private int codes;
 
     @BeforeEach
     void setUp() {
@@ -68,11 +78,14 @@ class CustomerControllerTest {
         return id(send("POST", "/customers", "{\"name\": \"" + name + "\"}").andExpect(status().isCreated()));
     }
 
-    private Long project(String name, Long customerId, String start, String end) throws Exception {
-        String json = "{\"name\": \"" + name + "\", \"type\": \"SM\", \"startDate\": \"" + start + "\""
-                + (end == null ? "" : ", \"endDate\": \"" + end + "\"")
-                + (customerId == null ? "" : ", \"customerId\": " + customerId) + "}";
-        return id(send("POST", "/projects", json).andExpect(status().isCreated()));
+    /**
+     * Saves a project straight to the database with no contract, like one made before every project needed
+     * a first contract (V9), so these tests can add contracts one by one.
+     */
+    private Long project(String name, Long customerId, String start, String end) {
+        return projects.save(new Project("T-" + (++codes), name, ProjectType.SM, ProjectStatus.PLANNED,
+                LocalDate.parse(start), LocalDate.parse(end == null ? "2029-12-31" : end), null, null, customerId,
+                false)).getId();
     }
 
     private ResultActions contract(Long projectId, String json) throws Exception {
@@ -126,7 +139,7 @@ class CustomerControllerTest {
 
     @Test
     void projectRejectsUnknownCustomer() throws Exception {
-        send("POST", "/projects", "{\"name\": \"P\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"customerId\": 9999}")
+        send("POST", "/projects", "{\"name\": \"P\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-12-31\", \"customerId\": 9999}")
                 .andExpect(status().isBadRequest());
     }
 
@@ -229,6 +242,7 @@ class CustomerControllerTest {
         send("PATCH", "/contracts/" + k, "{\"status\": \"NEGOTIATING\"}")
                 .andExpect(jsonPath("$.terminatedDate").doesNotExist());
 
+        contract(p, "{\"name\": \"다른 계약\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}");
         mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isNoContent());
         mockMvc.perform(get("/contracts/" + k)).andExpect(status().isNotFound());
     }
@@ -267,18 +281,20 @@ class CustomerControllerTest {
         // Only 협의 중 contracts: the customer may still change, and the contract follows it.
         send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + "}").andExpect(status().isOk());
         mockMvc.perform(get("/contracts/" + k)).andExpect(jsonPath("$.customerName").value("C2"));
-        send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}").andExpect(status().isConflict());
+        // A customer project can't go back to having no customer.
+        send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}").andExpect(status().isBadRequest());
         send("PATCH", "/contracts/" + k, "{\"status\": \"SIGNED\", \"amount\": 1}").andExpect(status().isOk());
         send("PATCH", "/projects/" + p, "{\"customerId\": " + c1 + "}").andExpect(status().isConflict());
-        send("PATCH", "/contracts/" + k, "{\"status\": \"NEGOTIATING\"}").andExpect(status().isOk());
-        send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + ", \"name\": \"P2\"}").andExpect(status().isOk());
         mockMvc.perform(delete("/projects/" + p)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("계약")));
+        send("PATCH", "/contracts/" + k, "{\"status\": \"NEGOTIATING\"}").andExpect(status().isOk());
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + ", \"name\": \"P2\"}").andExpect(status().isOk());
 
-        mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isNoContent());
-        send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.customerId").doesNotExist());
+        // The last contract stays; deleting the project takes its 협의 중 contracts with it.
+        mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("마지막 계약")));
         mockMvc.perform(delete("/projects/" + p)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/contracts/" + k)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -335,5 +351,68 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$[0].name").value("오늘 끝"))
                 .andExpect(jsonPath("$[1].name").value("30일째"));
         mockMvc.perform(get("/contracts?expiringWithinDays=-1")).andExpect(status().isBadRequest());
+    }
+
+    // ----- new projects: first contract and 사내 projects -----
+
+    @Test
+    void newCustomerProjectNeedsACustomerAndAFirstContract() throws Exception {
+        Long c = customer("파이웰 은행");
+        String base = "\"name\": \"파이웰 SM\", \"type\": \"SM\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-12-31\"";
+        send("POST", "/projects", "{" + base + ", \"contract\": {}}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("고객사")));
+        send("POST", "/projects", "{" + base + ", \"customerId\": " + c + "}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("첫 계약")));
+        send("POST", "/projects", "{" + base + ", \"customerId\": " + c + ", \"internal\": true}")
+                .andExpect(status().isBadRequest());
+        send("POST", "/projects", "{" + base + ", \"customerId\": " + c + ", \"contract\": {\"status\": \"TERMINATED\"}}")
+                .andExpect(status().isBadRequest());
+
+        // An empty first contract is 협의 중, named after the project, over the project period.
+        Long p = id(send("POST", "/projects", "{" + base + ", \"customerId\": " + c + ", \"contract\": {}}")
+                .andExpect(status().isCreated()));
+        mockMvc.perform(get("/projects/" + p + "/contracts")).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("파이웰 SM"))
+                .andExpect(jsonPath("$[0].kind").value("INITIAL"))
+                .andExpect(jsonPath("$[0].status").value("NEGOTIATING"))
+                .andExpect(jsonPath("$[0].startDate").value("2027-01-01"))
+                .andExpect(jsonPath("$[0].endDate").value("2027-12-31"));
+
+        Long q = id(send("POST", "/projects", "{\"name\": \"파이웰 SI\", \"type\": \"SI\", \"status\": \"COMPLETED\","
+                + " \"startDate\": \"2026-01-01\", \"endDate\": \"2026-06-30\", \"customerId\": " + c + ","
+                + " \"contract\": {\"name\": \"본계약\", \"status\": \"SIGNED\", \"signedDate\": \"2025-12-20\", \"amount\": 90000000}}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("COMPLETED")));
+        mockMvc.perform(get("/projects/" + q + "/contracts"))
+                .andExpect(jsonPath("$[0].name").value("본계약"))
+                .andExpect(jsonPath("$[0].amount").value(90000000));
+        // A signed first contract keeps the project (and its contracts) from being deleted.
+        mockMvc.perform(delete("/projects/" + q)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void internalProjectHasNoCustomerAndZeroWonContracts() throws Exception {
+        Long c = customer("C");
+        Long p = id(send("POST", "/projects", "{\"name\": \"사내 근태 고도화\", \"type\": \"SM\", \"internal\": true,"
+                + " \"startDate\": \"2027-01-01\", \"endDate\": \"2027-03-31\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.internal").value(true))
+                .andExpect(jsonPath("$.customerId").doesNotExist()));
+        Long k = ((Number) JsonPath.read(mockMvc.perform(get("/projects/" + p + "/contracts"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].status").value("SIGNED"))
+                .andExpect(jsonPath("$[0].amount").value(0))
+                .andReturn().getResponse().getContentAsString(), "$[0].id")).longValue();
+
+        send("PATCH", "/contracts/" + k, "{\"amount\": 1000}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("0원")));
+        contract(p, "{\"name\": \"추가\", \"amount\": 5, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-03-31\"}")
+                .andExpect(status().isBadRequest());
+        contract(p, "{\"name\": \"추가\", \"amount\": 0, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-03-31\"}")
+                .andExpect(status().isCreated());
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c + "}").andExpect(status().isBadRequest());
+
+        // A 사내 project's 0원 contracts don't hold it back from being deleted.
+        mockMvc.perform(delete("/projects/" + p)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/contracts/" + k)).andExpect(status().isNotFound());
     }
 }

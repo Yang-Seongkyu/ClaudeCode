@@ -42,18 +42,47 @@
             <input id="new-project-start" type="date" x-model="form.startDate">
           </div>
           <div class="field">
-            <label for="new-project-end">종료일 (비우면 미정)</label>
+            <label for="new-project-end">종료일 <span class="required">*</span></label>
             <input id="new-project-end" type="date" x-model="form.endDate">
           </div>
         </div>
         <div class="field">
-          <label for="new-project-customer">고객사</label>
+          <label for="new-project-customer">고객사 <span class="required">*</span></label>
           <select id="new-project-customer" x-model.number="form.customerId">
-            <option value="0">미정</option>
+            <option value="0">고르세요</option>
+            <option value="-1">사내 프로젝트 (고객사 없음)</option>
             <template x-for="c in customers" :key="c.id"><option :value="c.id" x-text="c.name"></option></template>
           </select>
         </div>
-        <p class="muted">프로젝트 번호(예: 2027-SM-001)는 시작 연도와 유형으로 자동으로 붙어요. SM 재계약은 새 프로젝트로 만들어 주세요.</p>
+        <fieldset class="first-contract" x-show="form.customerId > 0">
+          <legend>첫 계약 <span class="muted">(아직 협의 중이어도 넣어 주세요)</span></legend>
+          <div class="field-row">
+            <div class="field">
+              <label for="new-contract-name">계약명</label>
+              <input id="new-contract-name" type="text" maxlength="100" x-model="form.contractName" :placeholder="form.name.trim() || '비우면 프로젝트 이름'">
+            </div>
+            <div class="field">
+              <label for="new-contract-status">계약 상태</label>
+              <select id="new-contract-status" x-model="form.contractStatus">
+                <option value="NEGOTIATING">협의 중</option>
+                <option value="SIGNED">체결</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="new-contract-signed">계약일</label>
+              <input id="new-contract-signed" type="date" x-model="form.contractSignedDate">
+            </div>
+            <div class="field">
+              <label for="new-contract-amount">금액(원, 부가세 별도) <span class="required" x-show="form.contractStatus === 'SIGNED'">*</span></label>
+              <input id="new-contract-amount" type="number" min="0" step="1" x-model="form.contractAmount">
+            </div>
+          </div>
+          <p class="muted">계약 기간은 프로젝트 기간으로 들어가요. 다르면 만든 뒤 계약 목록에서 고쳐 주세요.</p>
+        </fieldset>
+        <p class="muted" x-show="form.customerId === -1">사내 프로젝트에는 0원 계약(체결)이 자동으로 들어가요.</p>
+        <p class="muted">프로젝트 번호(예: 2027-SM-001)는 시작 연도와 유형으로 자동으로 붙어요. SM도 계약 기간에 맞춰 종료일을 넣고, 재계약은 새 프로젝트로 만들어 주세요.</p>
         <div class="field">
           <label for="new-project-desc">설명</label>
           <input id="new-project-desc" type="text" maxlength="500" x-model="form.description">
@@ -86,7 +115,7 @@
             <span class="project-name" x-text="p.name"></span>
             <span class="badge badge-status" x-text="p.statusLabel"></span>
             <span class="badge badge-alert" x-show="contractAlert(p)" x-text="contractAlert(p)"></span>
-            <span class="project-meta" x-text="(p.customerId ? customerName(p.customerId) : '고객사 미정') + ' · ' + period(p.startDate, p.endDate) + ' · PM ' + (pmName(p.id) || '없음') + ' · ' + memberCount(p.id) + '명'"></span>
+            <span class="project-meta" x-text="(p.internal ? '사내' : p.customerId ? customerName(p.customerId) : '고객사 미정') + ' · ' + period(p.startDate, p.endDate) + ' · PM ' + (pmName(p.id) || '없음') + ' · ' + memberCount(p.id) + '명'"></span>
           </button>
 
           <template x-if="selectedId === p.id">
@@ -114,9 +143,10 @@
                   <label class="field"><span>시작일</span><input type="date" x-model="edit.startDate" :disabled="p.status === 'COMPLETED'"></label>
                   <label class="field"><span>종료일</span><input type="date" x-model="edit.endDate" :disabled="p.status === 'COMPLETED'"></label>
                 </div>
-                <label class="field"><span>고객사</span>
+                <p class="muted" x-show="p.internal">사내 프로젝트예요. 고객사 없이 0원 계약으로 관리해요.</p>
+                <label class="field" x-show="!p.internal"><span>고객사</span>
                   <select x-model.number="edit.customerId" :disabled="p.status === 'COMPLETED' || customerLocked(p)">
-                    <option value="0" :selected="!edit.customerId">미정</option>
+                    <option value="0" :selected="!edit.customerId" x-show="!p.customerId">미정</option>
                     <template x-for="c in customers" :key="c.id"><option :value="c.id" x-text="c.name" :selected="c.id === edit.customerId"></option></template>
                   </select>
                 </label>
@@ -130,7 +160,8 @@
 
               <h2>계약 <span class="muted" x-text="contractsOf(p.id).length + '건'"></span>
                 <span class="muted" x-show="canSeeAmount(p) && contractsOf(p.id).length" x-text="' · 현재 체결 금액 ' + won(contractTotal(p.id)) + ' (부가세 별도)'"></span></h2>
-              <p class="muted" x-show="!p.customerId">고객사를 정하면 계약을 추가할 수 있어요.</p>
+              <p class="muted" x-show="!p.customerId && !p.internal">고객사를 정하면 계약을 추가할 수 있어요.</p>
+              <p class="muted" x-show="p.internal">사내 프로젝트의 계약은 0원이에요.</p>
               <table class="assign-table contract-table" x-show="contractsOf(p.id).length">
                 <thead><tr><th>종류</th><th>계약명</th><th>상태</th><th>기간</th><th x-show="canSeeAmount(p)">금액</th><th></th></tr></thead>
                 <tbody>
@@ -178,9 +209,9 @@
                   </template>
                 </tbody>
               </table>
-              <p class="empty" x-show="p.customerId && contractsOf(p.id).length === 0">아직 계약이 없어요.</p>
+              <p class="empty" x-show="(p.customerId || p.internal) && contractsOf(p.id).length === 0">아직 계약이 없어요. 협의 중인 계약이라도 넣어 주세요.</p>
 
-              <form class="assign-form contract-form" x-show="canManageContracts() && p.customerId" novalidate @submit.prevent="addContract(p)">
+              <form class="assign-form contract-form" x-show="canManageContracts() && (p.customerId || p.internal)" novalidate @submit.prevent="addContract(p)">
                 <select x-model="cform.kind" aria-label="계약 종류">
                   <template x-for="k in kinds.filter(k => p.status !== 'COMPLETED' || k.code === 'WARRANTY')" :key="k.code"><option :value="k.code" x-text="k.label"></option></template>
                 </select>
@@ -258,7 +289,7 @@
                 <label class="inline" x-show="p.type === 'SI'"><input type="checkbox" x-model="aform.onSite"> 상주</label>
                 <input type="number" min="1" max="100" x-model.number="aform.allocation" aria-label="투입률" class="pct"> %
                 <input type="date" x-model="aform.startDate" aria-label="시작일">
-                <input type="date" x-model="aform.endDate" aria-label="종료일">
+                <input type="date" x-model="aform.endDate" aria-label="종료일 (비우면 프로젝트 종료일)" title="비우면 프로젝트 종료일">
                 <button type="submit" :disabled="busy">배정</button>
               </form>
             </section>

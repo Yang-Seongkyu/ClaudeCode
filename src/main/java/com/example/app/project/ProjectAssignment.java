@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 
 /**
  * One row of "project_assignments" (프로젝트 배정): a user on a project for a period.
- * Dates are inclusive at both ends; a null end date means open-ended.
+ * Dates are inclusive at both ends. The end date is required since V9 (it defaults to the project end).
  */
 @Entity
 @Table(name = "project_assignments")
@@ -44,7 +44,8 @@ public class ProjectAssignment {
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
-    @Column(name = "end_date")
+    /** Required since V9; left out on a request, it is the project's end date. */
+    @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 
     @Column(nullable = false, updatable = false)

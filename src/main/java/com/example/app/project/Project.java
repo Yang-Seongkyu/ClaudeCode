@@ -38,8 +38,8 @@ public class Project {
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
-    /** Null while the end is not decided (typical for SM). */
-    @Column(name = "end_date")
+    /** Required since V9: an SM term that goes on is a new project, so every project ends. */
+    @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 
     @Column(length = 500)
@@ -53,6 +53,10 @@ public class Project {
     @Column(name = "customer_id")
     private Long customerId;
 
+    /** 사내 프로젝트: no customer, and only 0원 contracts. Fixed at creation. */
+    @Column(nullable = false, updatable = false)
+    private boolean internal;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -61,7 +65,8 @@ public class Project {
     }
 
     public Project(String code, String name, ProjectType type, ProjectStatus status, LocalDate startDate, LocalDate endDate,
-            String description, Long createdBy, Long customerId) {
+            String description, Long createdBy, Long customerId, boolean internal) {
+        this.internal = internal;
         this.code = code;
         this.name = name;
         this.customerId = customerId;
@@ -85,6 +90,7 @@ public class Project {
     public String getDescription() { return description; }
     public Long getCreatedBy() { return createdBy; }
     public Long getCustomerId() { return customerId; }
+    public boolean isInternal() { return internal; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 
     public void setName(String name) { this.name = name; }
