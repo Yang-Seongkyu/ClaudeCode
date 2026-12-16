@@ -10,3 +10,6 @@ services:
       # Don't expose the H2 database console on the public internet
       - key: SPRING_H2_CONSOLE_ENABLED
         value: "false"
+      # Fill the empty test database with 회색갈기SW sample data on every start
+      - key: APP_DEMODATA
+        value: "true"
