@@ -65,8 +65,9 @@ Workflow:
 - **Java 25** (LTS), via Gradle toolchain
 - **Spring Boot 4.2** (`spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`)
 - **Gradle 9.9** wrapper (`./gradlew`, or `gradlew.bat` on Windows)
-- **H2** file database in `./data/` (git-ignored; delete the folder to reset); tests use in-memory H2 via `src/test/resources/application.properties`. Plan to move to MySQL later
+- **H2** file database in `./data/` (git-ignored; delete the folder to reset); tests use in-memory H2 via `src/test/resources/application.properties`. The deployed app uses TiDB Cloud instead (below)
 - **Flyway** owns the schema: migrations in `src/main/resources/db/migration` (`V1__baseline.sql`, `V2__departments.sql`, ...; a migration that must inspect the database is a Java class in `src/main/java/db/migration`, like `V3__Add_missing_user_columns`); Hibernate only validates (`ddl-auto=validate`). Change the schema by adding a new `V<n>__*.sql`, never by editing one that has run. A database made before Flyway is baselined at V1 on first start
+- **MySQL / TiDB Cloud** with the `mysql` profile (`application-mysql.properties`): set `SPRING_PROFILES_ACTIVE=mysql` and `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` as environment variables (never commit them). Render runs this way against a TiDB Cloud Starter cluster. Its migrations are MySQL copies in `src/main/resources/db/mysql` (Java ones in `db.mysql`, extending the `db.migration` class): **every new migration goes in both folders** with the same file name (`MigrationTwinsTest` checks). To run the tests against a local MySQL: `SPRING_PROFILES_ACTIVE=mysql DB_URL=jdbc:mysql://localhost:3306/<db> DB_USERNAME=... DB_PASSWORD=... ./gradlew test` (`DemoDataSeederTest` pins H2, so it fails there)
 - Base package: `com.example.app`
 
 ## Commands

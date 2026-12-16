@@ -72,6 +72,7 @@ class AttendanceControllerTest {
         jdbc.update("DELETE FROM attendance_records");
         jdbc.update("DELETE FROM holidays");
         jdbc.update("DELETE FROM project_assignments");
+        jdbc.update("UPDATE contracts SET parent_contract_id = NULL"); // MySQL checks the self-reference row by row
         jdbc.update("DELETE FROM contracts");
         jdbc.update("DELETE FROM projects");
         jdbc.update("DELETE FROM customers");
