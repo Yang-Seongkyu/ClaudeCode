@@ -41,6 +41,10 @@ public class Project {
     @Column(length = 500)
     private String description;
 
+    /** The user who created the project; null for projects made before V6 or whose creator was deleted. */
+    @Column(name = "created_by")
+    private Long createdBy;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -49,8 +53,9 @@ public class Project {
     }
 
     public Project(String name, ProjectType type, ProjectStatus status, LocalDate startDate, LocalDate endDate,
-            String description) {
+            String description, Long createdBy) {
         this.name = name;
+        this.createdBy = createdBy;
         this.type = type;
         this.status = status;
         this.startDate = startDate;
@@ -67,6 +72,7 @@ public class Project {
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getEndDate() { return endDate; }
     public String getDescription() { return description; }
+    public Long getCreatedBy() { return createdBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 
     public void setName(String name) { this.name = name; }

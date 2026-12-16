@@ -65,7 +65,7 @@ function attendancePage() {
       const count = s => this.days.filter(d => d.status === s).length;
       const late = count('LATE') + count('LATE_EARLY_LEAVE');
       const early = count('EARLY_LEAVE') + count('LATE_EARLY_LEAVE');
-      return '정상 ' + count('NORMAL') + ' · 지각 ' + late + ' · 조퇴 ' + early + ' · 결근 ' + count('ABSENT') + ' · 휴가 ' + count('VACATION');
+      return '정상 ' + count('NORMAL') + ' · 지각 ' + late + ' · 조퇴 ' + early + ' · 결근 ' + count('ABSENT') + ' · 휴가 ' + count('VACATION') + ' · 휴일근무 ' + count('HOLIDAY_WORK');
     },
 
     async punch() {

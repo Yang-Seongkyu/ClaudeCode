@@ -77,7 +77,7 @@
         <template x-for="c in myCorrections" :key="c.id">
           <li class="user-item">
             <div class="user-info">
-              <span class="user-name"><span x-text="dateLabel(c.workDate)"></span> <span class="badge" :class="'badge-c-' + c.status.toLowerCase()" x-text="c.statusLabel"></span></span>
+              <span class="user-name"><span x-text="dateLabel(c.workDate)"></span> <span class="badge" :class="'badge-c-' + c.status.toLowerCase()" x-text="c.statusLabel"></span> <span class="muted" x-show="c.selfDecided">(관리자 본인 처리)</span></span>
               <span class="user-meta" x-text="changeText(c)"></span>
               <span class="user-meta" x-text="'사유: ' + c.reason + (c.rejectReason ? ' · 반려 사유: ' + c.rejectReason : '')"></span>
             </div>

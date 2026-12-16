@@ -6,7 +6,7 @@ function boardPage() {
   const A = window.Attendance;
   const MARKS = {
     NORMAL: '·', LATE: '지', EARLY_LEAVE: '조', LATE_EARLY_LEAVE: '지조', WORKING: '근',
-    MISSING_CHECK_OUT: '?', ABSENT: '결', VACATION: '휴'
+    MISSING_CHECK_OUT: '?', ABSENT: '결', VACATION: '휴', HOLIDAY_WORK: '일'
   };
   return {
     loaded: false,
@@ -28,7 +28,8 @@ function boardPage() {
       { status: 'EARLY_LEAVE', mark: MARKS.EARLY_LEAVE, label: '조퇴' },
       { status: 'ABSENT', mark: MARKS.ABSENT, label: '결근' },
       { status: 'VACATION', mark: MARKS.VACATION, label: '휴가' },
-      { status: 'MISSING_CHECK_OUT', mark: MARKS.MISSING_CHECK_OUT, label: '퇴근 기록 없음' }
+      { status: 'MISSING_CHECK_OUT', mark: MARKS.MISSING_CHECK_OUT, label: '퇴근 기록 없음' },
+      { status: 'HOLIDAY_WORK', mark: MARKS.HOLIDAY_WORK, label: '휴일근무' }
     ],
 
     dateLabel: d => A.dateLabel(d),
@@ -107,6 +108,14 @@ function boardPage() {
       } catch (e) {
         this.error = e.message;
       }
+    },
+
+    // Nobody decides their own request, except the only admin (the server records it).
+    canDecide(c) {
+      void this.userVersion;
+      if (c.requesterId !== this.meId()) return true;
+      const admins = App.users().filter(u => u.admin);
+      return admins.length === 1 && admins[0].id === this.meId();
     },
 
     canVacation(i) {

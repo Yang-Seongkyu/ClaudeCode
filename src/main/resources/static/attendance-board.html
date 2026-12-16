@@ -72,8 +72,8 @@
               <input type="text" class="reject-reason" maxlength="200" placeholder="반려 사유 (선택)" x-model="rejectReasons[c.id]">
             </div>
             <div class="user-actions">
-              <button type="button" :disabled="busy || c.requesterId === meId()" @click="decide(c, 'approve')">승인</button>
-              <button type="button" class="delete-btn" :disabled="busy || c.requesterId === meId()" @click="decide(c, 'reject')">반려</button>
+              <button type="button" :disabled="busy || !canDecide(c)" @click="decide(c, 'approve')">승인</button>
+              <button type="button" class="delete-btn" :disabled="busy || !canDecide(c)" @click="decide(c, 'reject')">반려</button>
             </div>
           </li>
         </template>

@@ -2,8 +2,9 @@
 // Loaded before Alpine, so projectsPage() exists when Alpine starts.
 //
 // Who may do what (checked on this page only; the server has no login yet):
-//   new project, edit project ........ 관리자 or any 팀장
-//   add / change / remove assignments . 관리자, 팀장, or that project's PM
+//   new project ....................... 관리자 or any 팀장
+//   edit project ...................... 관리자, or the 팀장 who created it
+//   add / change / remove assignments . whoever may edit the project, or that project's PM
 //   a PM can't change their own assignment (a 팀장 or 관리자 does that)
 // While no admin exists (setup mode), everyone may do everything.
 function projectsPage() {
@@ -34,7 +35,7 @@ function projectsPage() {
     error: '',
     warnings: [],
     filter: '',
-    perm: { createProject: false, editProject: false },
+    perm: { createProject: false, admin: false, leader: false },
     currentUserId: null, // reactive copy of App.currentUser().id
     form: emptyProjectForm(),
     selectedId: null,
@@ -75,7 +76,7 @@ function projectsPage() {
       const leader = Boolean(me && App.departments().some(d => d.leaderId === me.id));
       const manager = App.canManage() || leader;
       this.currentUserId = me ? me.id : null;
-      this.perm = { createProject: manager, editProject: manager };
+      this.perm = { createProject: manager, admin: App.canManage(), leader };
       if (this.selectedId !== null) this.resetEdit();
     },
 
@@ -88,13 +89,17 @@ function projectsPage() {
       return Boolean(me && this.assignmentsOf(project.id).some(a => a.role === 'PM' && a.userId === me.id));
     },
 
+    canEditProject(project) {
+      return this.perm.admin || (this.perm.leader && project.createdBy === this.currentUserId);
+    },
+
     canAddAssignment(project) {
-      return project.status !== 'COMPLETED' && (this.perm.editProject || this.isPmOf(project));
+      return project.status !== 'COMPLETED' && (this.canEditProject(project) || this.isPmOf(project));
     },
 
     canEditAssignment(project, a) {
       if (project.status === 'COMPLETED') return false;
-      if (this.perm.editProject) return true;
+      if (this.canEditProject(project)) return true;
       const me = this.me();
       return this.isPmOf(project) && Boolean(me) && a.userId !== me.id;
     },
@@ -176,6 +181,7 @@ function projectsPage() {
       if (!f.name.trim()) { this.error = '프로젝트 이름을 입력하세요.'; return; }
       if (!f.startDate) { this.error = '시작일을 입력하세요.'; return; }
       const body = { name: f.name.trim(), type: f.type, status: f.status, startDate: f.startDate };
+      if (this.currentUserId) body.createdBy = this.currentUserId;
       if (f.endDate) body.endDate = f.endDate;
       if (f.description.trim()) body.description = f.description.trim();
       let created = null;

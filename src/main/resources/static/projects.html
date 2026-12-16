@@ -12,7 +12,7 @@
     <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
     <h1>프로젝트 관리</h1>
 
-    <p class="notice" x-show="!perm.createProject" x-cloak>프로젝트는 관리자와 팀장이 만들 수 있어요. 배정은 관리자, 팀장, 그 프로젝트의 PM이 바꿀 수 있어요.</p>
+    <p class="notice" x-show="!perm.createProject" x-cloak>프로젝트는 관리자와 팀장이 만들 수 있어요. 수정은 관리자와 그 프로젝트를 만든 팀장이, 배정은 그분들과 그 프로젝트의 PM이 할 수 있어요.</p>
 
     <details class="panel" x-show="perm.createProject" x-cloak>
       <summary>새 프로젝트</summary>
@@ -84,7 +84,8 @@
               <p class="muted" x-show="p.description" x-text="p.description"></p>
               <p class="notice" x-show="p.status === 'COMPLETED'">완료된 프로젝트는 읽기 전용이에요. 고치려면 상태를 먼저 바꿔 주세요.</p>
 
-              <form class="user-editor" x-show="perm.editProject" novalidate @submit.prevent="saveProject(p)">
+              <p class="muted" x-text="'만든 사람: ' + (p.createdBy ? userName(p.createdBy) : '기록 없음 (관리자만 수정)')"></p>
+              <form class="user-editor" x-show="canEditProject(p)" novalidate @submit.prevent="saveProject(p)">
                 <div class="field-row">
                   <label class="field"><span>이름</span><input type="text" maxlength="100" x-model="edit.name" :disabled="p.status === 'COMPLETED'"></label>
                   <label class="field"><span>상태</span>

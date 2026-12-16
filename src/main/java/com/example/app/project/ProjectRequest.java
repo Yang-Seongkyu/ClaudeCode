@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
-/** Request body for creating a project. status defaults to PLANNED. */
+/** Request body for creating a project. status defaults to PLANNED; createdBy is who makes it. */
 public record ProjectRequest(
         @NotBlank(message = "프로젝트 이름을 입력해 주세요.")
         @Size(max = 100, message = "프로젝트 이름은 100자 이하로 입력해 주세요.")
@@ -22,5 +22,8 @@ public record ProjectRequest(
         LocalDate endDate,
 
         @Size(max = 500, message = "설명은 500자 이하로 입력해 주세요.")
-        String description) {
+        String description,
+
+        /** The user creating it (the page's "현재 사용자"); optional. */
+        Long createdBy) {
 }

@@ -4,6 +4,7 @@ import com.example.app.attendance.AttendanceCorrectionRepository;
 import com.example.app.attendance.AttendanceRecordRepository;
 import com.example.app.department.DepartmentRepository;
 import com.example.app.project.ProjectAssignmentRepository;
+import com.example.app.project.ProjectRepository;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -21,15 +22,17 @@ public class UserService {
     private final ProjectAssignmentRepository assignmentRepository;
     private final AttendanceRecordRepository attendanceRepository;
     private final AttendanceCorrectionRepository correctionRepository;
+    private final ProjectRepository projectRepository;
 
     public UserService(UserRepository repository, DepartmentRepository departmentRepository,
             ProjectAssignmentRepository assignmentRepository, AttendanceRecordRepository attendanceRepository,
-            AttendanceCorrectionRepository correctionRepository) {
+            AttendanceCorrectionRepository correctionRepository, ProjectRepository projectRepository) {
         this.repository = repository;
         this.departmentRepository = departmentRepository;
         this.assignmentRepository = assignmentRepository;
         this.attendanceRepository = attendanceRepository;
         this.correctionRepository = correctionRepository;
+        this.projectRepository = projectRepository;
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +102,8 @@ public class UserService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "근태 기록이 있거나 정정 요청을 처리한 직원은 삭제할 수 없습니다.");
         }
-        departmentRepository.clearLeader(id); // A deleted user can't stay 팀장 of a department
+        departmentRepository.clearLeader(id);
+        projectRepository.clearCreator(id); // its projects become admin-only to edit // A deleted user can't stay 팀장 of a department
         repository.delete(user);
     }
 

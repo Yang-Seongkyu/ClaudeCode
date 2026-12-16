@@ -147,7 +147,42 @@ class AttendanceControllerTest {
         at("2027-01-16T11:00:00"); // Saturday
         punch("check-in", yan).andExpect(jsonPath("$.workday").value(false));
         at("2027-01-16T15:00:00");
-        punch("check-out", yan).andExpect(jsonPath("$.status").value("NORMAL"));
+        punch("check-out", yan).andExpect(jsonPath("$.status").value("HOLIDAY_WORK"))
+                .andExpect(jsonPath("$.statusLabel").value("휴일근무"));
+    }
+
+    @Test
+    void addingHolidayRejudgesRecordsOnThatDate() throws Exception {
+        at("2027-01-13T10:00:00");
+        punch("check-in", yan);
+        at("2027-01-13T17:00:00");
+        punch("check-out", yan).andExpect(jsonPath("$.status").value("LATE_EARLY_LEAVE"));
+        postJson("/holidays", "{\"date\": \"2027-01-13\", \"name\": \"임시공휴일\"}").andExpect(status().isCreated());
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "SELECT status FROM attendance_records WHERE user_id = ?", String.class, yan)).isEqualTo("HOLIDAY_WORK");
+        mockMvc.perform(get("/attendance/today").param("userId", yan.toString()))
+                .andExpect(jsonPath("$.status").value("HOLIDAY_WORK"));
+        mockMvc.perform(delete("/holidays/2027-01-13")).andExpect(status().isNoContent());
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "SELECT status FROM attendance_records WHERE user_id = ?", String.class, yan)).isEqualTo("LATE_EARLY_LEAVE");
+    }
+
+    @Test
+    void onlyAdminMayDecideOwnRequestAndLeadersCannotDecideAdmins() throws Exception {
+        Long own = correction(cliff, "2027-01-12", "09:00", "18:00");
+        postJson("/attendance/corrections/" + own + "/approve", "{\"approverId\": " + damian + "}")
+                .andExpect(status().isForbidden());
+        postJson("/attendance/corrections/" + own + "/approve", "{\"approverId\": " + cliff + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selfDecided").value(true));
+        // With a second admin, an admin can't decide their own any more; the other admin can.
+        Long marius = save("마리우스", "marius@greymane.example", true);
+        Long second = correction(cliff, "2027-01-11", "09:00", "18:00");
+        postJson("/attendance/corrections/" + second + "/approve", "{\"approverId\": " + cliff + "}")
+                .andExpect(status().isForbidden());
+        postJson("/attendance/corrections/" + second + "/reject", "{\"approverId\": " + marius + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selfDecided").value(false));
     }
 
     @Test

@@ -33,10 +33,13 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>Check-in after 09:00 (09:00:59 still counts as 09:00) is 지각; check-out before 18:00 is 조퇴.
  *   <li>A past work day with no check-in is 결근; with check-in but no check-out it is 퇴근 기록 없음.
- *   <li>Weekends and holidays are not work days; working on one is never 지각 or 조퇴. An admin can mark a
- *       day as 휴가.
- *   <li>Recorded times change only through a correction request that the requester's 팀장 or an admin
- *       approves (not the requester). While no admin exists, anyone but the requester may decide.
+ *   <li>Weekends and holidays are not work days; working on one is 휴일근무, never 지각 or 조퇴. Adding or
+ *       removing a holiday re-judges records already on that date. An admin can mark a day as 휴가, which
+ *       turns 결근 or 지각 on a past day into 휴가.
+ *   <li>Recorded times change only through a correction request (one pending per day, reason required).
+ *       An employee's request is decided by their 팀장 or an admin; an admin's request by another admin,
+ *       or by that admin themself when they are the only one (approver_id then equals requester_id).
+ *       Nobody else decides their own request. While no admin exists, anyone but the requester may decide.
  * </ul>
  */
 @Service
@@ -235,7 +238,15 @@ public class AttendanceService {
         if (holidays.existsById(request.date())) {
             throw conflict(request.date() + "은(는) 이미 공휴일로 등록되어 있습니다.");
         }
-        return holidays.save(new Holiday(request.date(), request.name().trim()));
+        Holiday saved = holidays.save(new Holiday(request.date(), request.name().trim()));
+        holidays.flush();
+        rejudge(request.date());
+        return saved;
+    }
+
+    /** Recomputes the stored status of every record on a date, after that date became or stopped being a holiday. */
+    private void rejudge(LocalDate date) {
+        records.findByWorkDateBetween(date, date).forEach(this::save);
     }
 
     public void deleteHoliday(LocalDate date) {
@@ -243,6 +254,8 @@ public class AttendanceService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, date + "은(는) 공휴일이 아닙니다.");
         }
         holidays.deleteById(date);
+        holidays.flush();
+        rejudge(date);
     }
 
     // ----- rules -----
@@ -257,7 +270,7 @@ public class AttendanceService {
         if (r.getCheckOut() == null) {
             return date.isBefore(today) ? AttendanceStatus.MISSING_CHECK_OUT : AttendanceStatus.WORKING;
         }
-        if (!workday) return AttendanceStatus.NORMAL; // weekend or holiday work: no 지각·조퇴
+        if (!workday) return AttendanceStatus.HOLIDAY_WORK; // weekend or holiday: never 지각·조퇴
         boolean late = r.getCheckIn().truncatedTo(ChronoUnit.MINUTES).isAfter(START);
         boolean early = r.getCheckOut().isBefore(END);
         if (late && early) return AttendanceStatus.LATE_EARLY_LEAVE;
@@ -315,7 +328,8 @@ public class AttendanceService {
                 r == null ? null : r.getWorkDate(),
                 r == null ? null : r.getCheckIn(), r == null ? null : r.getCheckOut(),
                 c.getNewCheckIn(), c.getNewCheckOut(), c.getReason(), c.getStatus(), c.getStatus().label(),
-                c.getApproverId(), c.getRejectReason(), c.getDecidedAt(), c.getCreatedAt());
+                c.getApproverId(), c.getRequesterId().equals(c.getApproverId()),
+                c.getRejectReason(), c.getDecidedAt(), c.getCreatedAt());
     }
 
     private AttendanceCorrection pendingCorrection(Long id) {
@@ -328,13 +342,19 @@ public class AttendanceService {
         return c;
     }
 
-    /** 팀장 of the requester's department or an admin, never the requester; anyone else while no admin exists. */
+    /** See the class comment for who may decide a request. */
     private void requireApprover(AttendanceCorrection c, Long approverId) {
         User approver = requireUser(approverId);
+        User requester = users.findById(c.getRequesterId()).orElse(null);
+        long admins = users.findAll().stream().filter(User::isAdmin).count();
         if (approverId.equals(c.getRequesterId())) {
+            if (approver.isAdmin() && admins == 1) return; // the only admin decides their own, on record
             throw forbidden("본인의 정정 요청은 처리할 수 없습니다.");
         }
-        if (approver.isAdmin() || !adminExists()) return;
+        if (admins == 0 || approver.isAdmin()) return;
+        if (requester != null && requester.isAdmin()) {
+            throw forbidden("관리자의 정정 요청은 다른 관리자만 처리할 수 있습니다.");
+        }
         Long deptId = users.findById(c.getRequesterId()).map(User::getDepartmentId).orElse(null);
         boolean leader = deptId != null && departments.findById(deptId)
                 .map(Department::getLeaderId).filter(approverId::equals).isPresent();
