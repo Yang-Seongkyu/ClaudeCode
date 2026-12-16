@@ -72,6 +72,16 @@
                 <span class="user-job" x-text="contactOf(c)"></span>
                 <span class="user-meta" x-text="metaOf(c)"></span>
                 <span class="user-meta" x-show="c.memo" x-text="c.memo"></span>
+                <ul class="customer-projects" :aria-label="c.name + ' 진행 중 프로젝트'" x-show="activeProjectsOf(c.id).length">
+                  <template x-for="p in activeProjectsOf(c.id)" :key="p.id">
+                    <li>
+                      <span class="badge" :class="'badge-' + p.type.toLowerCase()" x-text="p.type"></span>
+                      <span class="project-code" x-text="p.code"></span>
+                      <a :href="'/projects.html#' + p.id" x-text="p.name"></a>
+                      <span class="muted" x-text="period(p)"></span>
+                    </li>
+                  </template>
+                </ul>
               </div>
               <div class="user-actions" x-show="perm.add">
                 <button type="button" class="secondary-btn" @click="startEdit(c)">수정</button>

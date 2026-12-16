@@ -52,6 +52,14 @@
                 <span class="user-name" x-text="d.name"></span>
                 <span class="user-job" x-text="'팀장 ' + (userName(d.leaderId) || '없음')"></span>
                 <span class="user-meta" x-text="metaOf(d)"></span>
+                <ul class="member-list" :aria-label="d.name + ' 구성원'" x-show="membersOf(d).length">
+                  <template x-for="u in membersOf(d)" :key="u.id">
+                    <li>
+                      <span x-text="userLabel(u)"></span>
+                      <span class="badge badge-leader" x-show="u.id === d.leaderId">팀장</span>
+                    </li>
+                  </template>
+                </ul>
               </div>
               <div class="user-actions" x-show="canManage">
                 <button type="button" class="secondary-btn" @click="startEdit(d)">수정</button>
