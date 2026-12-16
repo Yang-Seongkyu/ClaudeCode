@@ -55,9 +55,21 @@ class CommonLayoutTest {
         assertThat(body("/dashboard.js", "text/javascript")).contains("function dashboardPage()",
                 "'/dashboard/summary?'", "'/dashboard/allocations?'", "'/dashboard/ending-assignments?'",
                 "'/dashboard/availability?'", "'/dashboard/projects?'");
-        assertThat(body("/attendance.html", "text/html")).contains("id=\"my-schedule\"");
-        assertThat(body("/attendance.js", "text/javascript")).contains("'/dashboard/my-schedule?userId='");
+        // 내 투입 일정 lives on 내 홈 (moved from 내 근태).
+        assertThat(body("/index.html", "text/html")).contains("id=\"my-schedule\"");
+        assertThat(body("/home.js", "text/javascript")).contains("'/dashboard/my-schedule?userId='");
+        assertThat(body("/attendance.html", "text/html")).doesNotContain("id=\"my-schedule\"");
         assertThat(body("/index.html", "text/html")).contains("href=\"/dashboard.html\"");
+    }
+
+    @Test
+    void indexIsMyHomeAndKeepsTheFullMenu() throws Exception {
+        assertThat(body("/index.html", "text/html")).contains("x-data=\"homePage()\"", "id=\"home-approvals\"",
+                "id=\"home-projects\"", "전체 메뉴", "vendor/alpine-3.17.6.min.js", "attendance-common.js");
+        assertThat(body("/home.js", "text/javascript")).contains("function homePage()", "'/home?viewerId='",
+                "'/attendance/corrections/'");
+        // 내 홈 links to a day's correction form on 내 근태.
+        assertThat(body("/attendance.js", "text/javascript")).contains("openAsked(");
     }
 
     @Test

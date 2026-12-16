@@ -8,10 +8,223 @@
 </head>
 <body>
   <header class="app-header" data-page="home"></header>
-  <main class="container">
-    <h1>회색갈기SW 업무 공간</h1>
-    <p class="lead">직원, 부서, 근태와 프로젝트를 조금씩 만들어 가는 곳이에요.</p>
+  <main class="container container-wide">
+    <div id="my-home" x-data="homePage()" x-init="init()">
+      <template x-if="!me">
+        <div>
+          <h1>회색갈기SW 업무 공간</h1>
+          <p class="lead">직원, 부서, 근태와 프로젝트를 조금씩 만들어 가는 곳이에요.</p>
+          <p class="notice" x-show="loaded" x-cloak>위에서 "현재 사용자"를 고르면 내 홈이 보여요. 오늘 근태, 투입 중인 프로젝트, 결재 대기 건을 한눈에 볼 수 있어요.</p>
+        </div>
+      </template>
+      <p class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
 
+      <template x-if="me && home">
+        <div class="home">
+          <section class="home-me">
+            <div class="home-me-main">
+              <h1 x-text="'안녕하세요, ' + home.me.name + '님'"></h1>
+              <p class="home-me-meta">
+                <span x-text="meLine()"></span>
+                <span class="badge badge-admin" x-show="home.me.admin">관리자</span>
+                <template x-for="d in home.me.leaderOf" :key="d"><span class="badge badge-sm" x-text="d + ' 팀장'"></span></template>
+                <span class="badge badge-si" x-show="home.me.pm">PM</span>
+              </p>
+            </div>
+            <div class="home-punch">
+              <p class="home-punch-line">
+                <span class="muted" x-text="dateLabel(home.date)"></span>
+                <span x-text="punchText()"></span>
+                <span class="badge" :class="badgeClass(home.today.status)" x-show="home.today.status" x-text="home.today.statusLabel"></span>
+              </p>
+              <p class="muted small" x-show="home.today.status === 'VACATION'">오늘은 휴가예요.</p>
+              <p class="muted small" x-show="!home.today.workday && home.today.status !== 'VACATION'" x-text="(home.today.holidayName || '휴일') + '이에요. 출근하면 휴일근무로 기록돼요.'"></p>
+              <button type="button" id="home-punch" x-show="canPunch()" :disabled="busy" @click="punch()"
+                      x-text="home.today.checkIn ? '퇴근하기' : '출근하기'"></button>
+            </div>
+            <p class="home-missed" x-show="home.missedCheckOut" x-cloak>
+              <span x-text="missedText()"></span>
+              <a x-show="home.missedCheckOut && !home.missedCheckOut.correctionPending" :href="'/attendance.html?date=' + (home.missedCheckOut ? home.missedCheckOut.date : '')">정정 신청하기</a>
+            </p>
+          </section>
+
+          <div class="home-grid">
+            <section class="home-panel" id="home-approvals">
+              <h2>결재 대기 <span class="home-count" x-show="home.approvals.toDecideCount > 0" x-text="home.approvals.toDecideCount"></span></h2>
+              <template x-if="nothingToShow()">
+                <p class="empty">결재할 것도, 올린 요청도 없어요.</p>
+              </template>
+              <template x-if="!nothingToShow()">
+                <div>
+                  <template x-if="home.approvals.approver">
+                    <div class="home-sub">
+                      <h3>처리할 것</h3>
+                      <p class="empty" x-show="home.approvals.toDecide.length === 0">처리할 결재가 없어요.</p>
+                      <ul class="home-list">
+                        <template x-for="w in home.approvals.toDecide.slice(0, 5)" :key="w.correction.id">
+                          <li :class="{ overdue: w.overdue }">
+                            <div class="home-item-main">
+                              <strong x-text="w.correction.requesterName"></strong>
+                              <span x-text="dateLabel(w.correction.workDate) + ' ' + changeText(w.correction)"></span>
+                              <span class="badge badge-alert" x-show="w.overdue" x-text="'영업일 ' + w.businessDays + '일째'"></span>
+                              <span class="muted small" x-show="!w.overdue" x-text="w.businessDays === 0 ? '오늘 신청' : '영업일 ' + w.businessDays + '일째'"></span>
+                              <span class="badge badge-status" x-show="w.correction.requesterId === home.me.id">내 요청</span>
+                            </div>
+                            <p class="muted small" x-text="'사유: ' + w.correction.reason"></p>
+                            <div class="home-actions" x-show="rejecting !== w.correction.id">
+                              <button type="button" :disabled="busy" @click="approve(w.correction)">승인</button>
+                              <button type="button" class="secondary-btn" :disabled="busy" @click="startReject(w.correction)">반려</button>
+                            </div>
+                            <form class="home-actions" x-show="rejecting === w.correction.id" @submit.prevent="reject(w.correction)">
+                              <input type="text" class="reject-reason" maxlength="200" placeholder="반려 사유 (예: 출입 기록과 달라요)" x-model="rejectReason">
+                              <button type="submit" class="delete-btn" :disabled="busy">반려하기</button>
+                              <button type="button" class="secondary-btn" @click="rejecting = null">취소</button>
+                            </form>
+                          </li>
+                        </template>
+                      </ul>
+                      <p class="small" x-show="home.approvals.toDecideCount > 5">
+                        <a href="/attendance-board.html" x-text="'더 보기 (' + (home.approvals.toDecideCount - 5) + '건 더' + (hiddenOverdue() > 0 ? ', 오래된 ' + hiddenOverdue() + '건' : '') + ')'"></a>
+                      </p>
+                    </div>
+                  </template>
+                  <div class="home-sub">
+                    <h3>내가 올린 것</h3>
+                    <p class="empty" x-show="home.approvals.mine.length === 0">최근 올린 요청이 없어요.</p>
+                    <ul class="home-list">
+                      <template x-for="c in home.approvals.mine" :key="c.id">
+                        <li>
+                          <div class="home-item-main">
+                            <span x-text="dateLabel(c.workDate) + ' 정정 ' + changeText(c)"></span>
+                            <span class="badge" :class="'badge-c-' + c.status.toLowerCase()" x-text="c.statusLabel"></span>
+                          </div>
+                          <p class="muted small" x-show="c.status === 'REJECTED'">
+                            <span x-text="'반려 사유: ' + (c.rejectReason || '없음')"></span>
+                            · <a :href="'/attendance.html?date=' + c.workDate">다시 신청</a>
+                          </p>
+                        </li>
+                      </template>
+                    </ul>
+                    <p class="muted small">승인·반려된 요청은 7일 동안 보여요. 지난 기록은 <a href="/attendance.html">내 근태</a>에서 봐요.</p>
+                  </div>
+                </div>
+              </template>
+            </section>
+
+            <section class="home-panel" id="home-projects">
+              <h2>투입 중인 프로젝트
+                <span class="home-total" :class="{ over: home.projects.totalAllocation > 100 }"
+                      x-show="home.projects.current.length > 0"
+                      x-text="'오늘 ' + home.projects.totalAllocation + '%' + (home.projects.totalAllocation > 100 ? ' ▲' : '')"></span>
+              </h2>
+              <p class="empty" x-show="home.projects.current.length === 0">지금 투입 중인 프로젝트가 없어요.</p>
+              <ul class="home-list">
+                <template x-for="p in home.projects.current" :key="p.assignmentId">
+                  <li :class="{ soon: p.endingSoon }">
+                    <a class="home-item-main" :href="'/projects.html#' + p.projectId">
+                      <span class="mono small" x-text="p.code"></span>
+                      <strong x-text="p.name"></strong>
+                    </a>
+                    <p class="small">
+                      <span class="badge" :class="typeClass(p)" x-text="p.type"></span>
+                      <span class="badge badge-si" x-show="p.role === 'PM'">PM</span>
+                      <span class="mono" x-text="p.allocation + '%'"></span>
+                      <span class="muted" x-text="'~' + p.endDate"></span>
+                      <span :class="p.endingSoon ? 'badge badge-alert' : 'muted'" x-text="p.daysLeft === 0 ? '오늘 종료' : p.daysLeft + '일 남음'"></span>
+                      <span class="badge badge-status" x-show="p.status !== 'IN_PROGRESS'" x-text="p.statusLabel"></span>
+                    </p>
+                  </li>
+                </template>
+              </ul>
+              <template x-if="home.projects.upcoming.length > 0">
+                <div class="home-sub">
+                  <h3>곧 시작</h3>
+                  <ul class="home-list">
+                    <template x-for="p in home.projects.upcoming" :key="p.assignmentId">
+                      <li>
+                        <a class="home-item-main" :href="'/projects.html#' + p.projectId">
+                          <span class="mono small" x-text="p.code"></span> <strong x-text="p.name"></strong>
+                        </a>
+                        <p class="small muted" x-text="p.startDate + ' 시작 (' + p.daysUntilStart + '일 뒤) · ' + p.allocation + '%' + (p.role === 'PM' ? ' · PM' : '')"></p>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+              <p class="small muted" x-show="home.projects.next" x-text="home.projects.next ? '다음 배정: ' + home.projects.next.code + ' ' + home.projects.next.name + ' (' + home.projects.next.startDate + ' 시작)' : ''"></p>
+            </section>
+          </div>
+
+          <section class="home-panel my-schedule" x-show="schedule">
+            <h2>내 투입 일정 <span class="muted small">6개월 · 배정 계획 기준</span></h2>
+            <div class="board-wrap">
+              <table class="board heat-table" id="my-schedule">
+                <thead>
+                  <tr><template x-for="c in (schedule ? schedule.months : [])" :key="c.month"><th x-text="monthLabel(c.month)"></th></template></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <template x-for="c in (schedule ? schedule.months : [])" :key="c.month">
+                      <td :class="heatClass(c)" :title="scheduleTitle(c)">
+                        <span x-text="c.average === null ? '-' : c.average + '%'"></span>
+                        <span class="peak" x-show="c.peak > 100" x-text="'▲' + c.peak"></span>
+                        <span class="onsite-mark" x-show="c.onSite">상주</span>
+                      </td>
+                    </template>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="muted small" x-text="scheduleProjects()"></p>
+          </section>
+
+          <div class="home-grid">
+            <section class="home-panel" id="home-month">
+              <h2>이번 달 내 근태 <a class="small" href="/attendance.html">내 근태 →</a></h2>
+              <div class="home-stats">
+                <span><b x-text="home.month.normal"></b> 정상</span>
+                <span :class="{ warn: home.month.late > 0 }"><b x-text="home.month.late"></b> 지각</span>
+                <span :class="{ warn: home.month.earlyLeave > 0 }"><b x-text="home.month.earlyLeave"></b> 조퇴</span>
+                <span :class="{ warn: home.month.absent > 0 }"><b x-text="home.month.absent"></b> 결근</span>
+                <span :class="{ warn: home.month.missingCheckOut > 0 }"><b x-text="home.month.missingCheckOut"></b> 퇴근 기록 없음</span>
+                <span><b x-text="home.month.vacation"></b> 휴가</span>
+                <span><b x-text="home.month.holidayWork"></b> 휴일근무</span>
+                <span><b x-text="home.month.pendingCorrections"></b> 정정 신청 중</span>
+              </div>
+            </section>
+
+            <section class="home-panel" id="home-roles" x-show="hasRoleAlerts()">
+              <h2>내 역할 알림</h2>
+              <ul class="home-list">
+                <template x-for="l in home.roles.leader" :key="'l' + l.departmentId">
+                  <li>
+                    <a class="home-item-main" href="/attendance-board.html"><strong x-text="l.departmentName + ' 오늘'"></strong></a>
+                    <p class="small" x-text="leaderText(l)"></p>
+                  </li>
+                </template>
+                <template x-for="p in home.roles.pm" :key="'p' + p.projectId">
+                  <li x-show="p.endingAssignments > 0 || p.pmGap">
+                    <a class="home-item-main" href="/dashboard.html"><span class="mono small" x-text="p.code"></span> <strong x-text="p.name"></strong></a>
+                    <p class="small">
+                      <span x-show="p.endingAssignments > 0" x-text="'30일 안에 끝나는 배정 ' + p.endingAssignments + '건'"></span>
+                      <span class="badge badge-alert" x-show="p.pmGap">PM 공백 예정</span>
+                    </p>
+                  </li>
+                </template>
+                <template x-if="home.roles.admin">
+                  <li>
+                    <a class="home-item-main" href="/customers.html"><strong>계약</strong></a>
+                    <p class="small" x-text="adminText()"></p>
+                  </li>
+                </template>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <h2 class="home-menu-title">전체 메뉴</h2>
     <ul class="menu">
       <li>
         <a class="menu-card" href="/todo.html">
@@ -80,6 +293,8 @@
     </ul>
   </main>
   <script src="common.js"></script>
+  <script src="attendance-common.js"></script>
   <script src="home.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
 </body>
 </html>

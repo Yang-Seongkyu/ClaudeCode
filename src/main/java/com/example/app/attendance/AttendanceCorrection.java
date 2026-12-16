@@ -67,7 +67,8 @@ public class AttendanceCorrection {
         this.createdAt = createdAt;
     }
 
-    void decide(CorrectionStatus status, Long approverId, String rejectReason, LocalDateTime when) {
+    /** Records the decision. Used by AttendanceService, and by the demo seeder to back-date one. */
+    public void decide(CorrectionStatus status, Long approverId, String rejectReason, LocalDateTime when) {
         this.status = status;
         this.approverId = approverId;
         this.rejectReason = rejectReason;

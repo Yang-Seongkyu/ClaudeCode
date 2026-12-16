@@ -47,6 +47,7 @@ class DemoDataSeederTest {
     @Autowired private CustomerRepository customers;
     @Autowired private ContractRepository contracts;
     @Autowired private ContractService contractService;
+    @Autowired private com.example.app.home.HomeService homeService;
     @Autowired private DashboardService dashboard;
 
     @Test
@@ -77,7 +78,22 @@ class DemoDataSeederTest {
         assertThat(carl).as("칼 has one 결근 day with no record").isEqualTo(naira - 1);
 
         assertThat(corrections.findAll()).extracting(c -> c.getStatus())
-                .containsExactlyInAnyOrder(CorrectionStatus.APPROVED, CorrectionStatus.REQUESTED);
+                .containsExactlyInAnyOrder(CorrectionStatus.APPROVED, CorrectionStatus.REJECTED,
+                        CorrectionStatus.REQUESTED, CorrectionStatus.REQUESTED, CorrectionStatus.REQUESTED,
+                        CorrectionStatus.REQUESTED, CorrectionStatus.REQUESTED, CorrectionStatus.REQUESTED);
+    }
+
+    @Test
+    void myHomeShowsApprovalCases() {
+        Map<String, Long> id = users.findAll().stream().collect(Collectors.toMap(User::getName, User::getId));
+        var leader = homeService.home(id.get("웅카")).approvals();
+        assertThat(leader.toDecideCount()).as("more than five to decide on 웅카's home").isEqualTo(6);
+        assertThat(leader.overdueCount()).isGreaterThanOrEqualTo(1);
+        assertThat(homeService.home(id.get("로니")).approvals().mine())
+                .extracting(c -> c.status()).containsExactly(CorrectionStatus.REJECTED);
+        var empty = homeService.home(id.get("윈스턴"));
+        assertThat(empty.approvals().mine()).isEmpty();
+        assertThat(empty.projects().current()).isEmpty();
     }
 
     @Test
