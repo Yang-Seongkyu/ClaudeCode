@@ -358,3 +358,4 @@ button.cell-mark:disabled { cursor: default; filter: none; }
 .contract-form { flex-wrap: wrap; }
 .plain-list { margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; }
 .panel h2 { margin-top: 0; }
+.contract-table th, .contract-table td:not(.wide):not([colspan]) { white-space: nowrap; }

@@ -131,13 +131,13 @@
               <h2>계약 <span class="muted" x-text="contractsOf(p.id).length + '건'"></span>
                 <span class="muted" x-show="canSeeAmount(p) && contractsOf(p.id).length" x-text="' · 현재 체결 금액 ' + won(contractTotal(p.id)) + ' (부가세 별도)'"></span></h2>
               <p class="muted" x-show="!p.customerId">고객사를 정하면 계약을 추가할 수 있어요.</p>
-              <table class="assign-table" x-show="contractsOf(p.id).length">
+              <table class="assign-table contract-table" x-show="contractsOf(p.id).length">
                 <thead><tr><th>종류</th><th>계약명</th><th>상태</th><th>기간</th><th x-show="canSeeAmount(p)">금액</th><th></th></tr></thead>
                 <tbody>
                   <template x-for="c in contractsOf(p.id)" :key="c.id">
                     <tr :class="{ superseded: c.superseded }">
                       <td x-show="ceditId !== c.id" x-text="c.kindLabel"></td>
-                      <td x-show="ceditId !== c.id">
+                      <td x-show="ceditId !== c.id" class="wide">
                         <span x-text="c.name"></span>
                         <span class="muted" x-show="c.parentContractId" x-text="' ← ' + contractLabel(c.parentContractId)"></span>
                         <span class="muted" x-show="c.superseded"> (변경됨)</span>
