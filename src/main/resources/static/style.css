@@ -352,3 +352,13 @@ button.cell-mark:disabled { cursor: default; filter: none; }
 .badge-c-requested { background: #e0e7ff; color: #3730a3; }
 .badge-c-approved { background: #dcfce7; color: #166534; }
 .badge-c-rejected { background: #fee2e2; color: #991b1b; }
+
+/* 프로젝트 번호, contract alerts and replaced contracts (projects page) */
+.project-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--muted); }
+.badge-alert { background: #fee2e2; color: #991b1b; }
+.superseded td { color: var(--muted); text-decoration: line-through; }
+.superseded td.row-actions, .superseded td[colspan] { text-decoration: none; }
+.contract-form { flex-wrap: wrap; }
+.plain-list { margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; }
+.panel h2 { margin-top: 0; }
+.contract-table th, .contract-table td:not(.wide):not([colspan]) { white-space: nowrap; }

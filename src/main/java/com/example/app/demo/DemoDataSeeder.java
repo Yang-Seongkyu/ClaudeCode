@@ -7,6 +7,13 @@ import com.example.app.attendance.AttendanceService;
 import com.example.app.attendance.AttendanceStatus;
 import com.example.app.attendance.HolidayRepository;
 import com.example.app.attendance.WorkClock;
+import com.example.app.customer.ContractKind;
+import com.example.app.customer.ContractRequest;
+import com.example.app.customer.ContractResponse;
+import com.example.app.customer.ContractService;
+import com.example.app.customer.ContractStatus;
+import com.example.app.customer.CustomerRequest;
+import com.example.app.customer.CustomerService;
 import com.example.app.department.Department;
 import com.example.app.department.DepartmentRequest;
 import com.example.app.department.DepartmentService;
@@ -19,6 +26,7 @@ import com.example.app.project.ProjectRequest;
 import com.example.app.project.ProjectService;
 import com.example.app.project.ProjectStatus;
 import com.example.app.project.ProjectType;
+import com.example.app.project.ProjectUpdateRequest;
 import com.example.app.user.JobGrade;
 import com.example.app.user.User;
 import com.example.app.user.UserRepository;
@@ -41,8 +49,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Fills an empty database with sample data for 회색갈기SW: 15 employees in 3 departments, 4 projects
- * with 15 assignments, and attendance from the first day of last month up to yesterday
+ * Fills an empty database with sample data for 회색갈기SW: 15 employees in 3 departments, 4 customers,
+ * 5 projects (each with its automatic 프로젝트 번호) with 15 assignments and 7 contracts, and attendance from the first day of last month up to yesterday
  * (so last month's board has no empty 결근 days). Dates are counted back from today, so the
  * data always looks current.
  *
@@ -83,10 +91,15 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final AttendanceRecordRepository records;
     private final HolidayRepository holidays;
     private final WorkClock clock;
+    private final CustomerService customerService;
+    private final ContractService contractService;
 
     public DemoDataSeeder(UserService userService, UserRepository users, DepartmentService departmentService,
             ProjectService projectService, AttendanceService attendanceService, AttendanceRecordRepository records,
-            HolidayRepository holidays, WorkClock clock) {
+            HolidayRepository holidays, WorkClock clock, CustomerService customerService,
+            ContractService contractService) {
+        this.customerService = customerService;
+        this.contractService = contractService;
         this.userService = userService;
         this.users = users;
         this.departmentService = departmentService;
@@ -118,7 +131,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         departmentService.update(dept.get("개발1팀"), new DepartmentUpdateRequest(null, null, u.get("웅카")));
         departmentService.update(dept.get("개발2팀"), new DepartmentUpdateRequest(null, null, u.get("데미안")));
         seedHolidays();
-        seedProjects(u);
+        seedProjects(u, seedCustomers());
         seedAttendance(u);
         return true;
     }
@@ -176,25 +189,41 @@ public class DemoDataSeeder implements ApplicationRunner {
         });
     }
 
+    private Map<String, Long> seedCustomers() {
+        Map<String, Long> ids = new LinkedHashMap<>();
+        ids.put("붉은사막물산", customerService.create(new CustomerRequest("붉은사막물산", "123-45-67890", "오스틴 부장",
+                "02-1234-5678", "austin@redsand.example", "물류센터 통합관제 원청")).getId());
+        ids.put("파이웰 은행", customerService.create(new CustomerRequest("파이웰 은행", "234-56-78901", "베아트리체 차장",
+                "02-2345-6789", null, "ERP는 해마다 새 SM 프로젝트로 재계약")).getId());
+        ids.put("푸른언덕유통", customerService.create(new CustomerRequest("푸른언덕유통", "345-67-89012", "로렌 과장",
+                null, "lauren@bluehill.example", null)).getId());
+        ids.put("회색다리공공기관", customerService.create(new CustomerRequest("회색다리공공기관", null, null, null, null,
+                "계약 협의 중")).getId());
+        return ids;
+    }
+
     /**
      * SI 2 (one on-site, one off-site) and SM 2. 얀 is on an SI at 60% and an SM at 50% at the same time,
      * so the projects page shows the over-100% warning. The on-site SI team (나이라, 엘라이, 마티아스) has
      * nothing else, so assigning any of them elsewhere shows the on-site block.
      */
-    private void seedProjects(Map<String, Long> u) {
+    private void seedProjects(Map<String, Long> u, Map<String, Long> c) {
         LocalDate month = clock.today().withDayOfMonth(1);
         Project logistics = projectService.create(new ProjectRequest("물류센터 통합관제 구축", ProjectType.SI,
                 ProjectStatus.IN_PROGRESS, month.minusMonths(3), month.plusMonths(5).minusDays(1),
-                "고객사 물류센터에 상주하며 통합관제 시스템을 새로 만든다.", u.get("웅카")));
+                "고객사 물류센터에 상주하며 통합관제 시스템을 새로 만든다.", u.get("웅카"), c.get("붉은사막물산")));
         Project groupware = projectService.create(new ProjectRequest("그룹웨어 모바일 전환", ProjectType.SI,
                 ProjectStatus.IN_PROGRESS, month.minusMonths(1), month.plusMonths(4).minusDays(1),
-                "사내에서 원격으로 그룹웨어를 모바일 앱으로 옮긴다.", u.get("데미안")));
+                "사내에서 원격으로 그룹웨어를 모바일 앱으로 옮긴다.", u.get("데미안"), c.get("회색다리공공기관")));
         Project shop = projectService.create(new ProjectRequest("온라인 쇼핑몰 운영", ProjectType.SM,
                 ProjectStatus.IN_PROGRESS, month.minusMonths(12), null,
-                "쇼핑몰 장애 대응과 소규모 개선. 종료일 없이 계속한다.", u.get("웅카")));
+                "쇼핑몰 장애 대응과 소규모 개선. 종료일 없이 계속한다.", u.get("웅카"), c.get("푸른언덕유통")));
         Project erp = projectService.create(new ProjectRequest("ERP 유지보수", ProjectType.SM,
                 ProjectStatus.IN_PROGRESS, month.minusMonths(6), month.plusMonths(6).minusDays(1),
-                "회계·인사 모듈 유지보수.", u.get("클리프")));
+                "회계·인사 모듈 유지보수.", u.get("클리프"), c.get("파이웰 은행")));
+        Project pos = projectService.create(new ProjectRequest("매장 POS 구축", ProjectType.SI,
+                ProjectStatus.IN_PROGRESS, month.minusMonths(11), month.minusMonths(3).minusDays(1),
+                "푸른언덕유통 매장 POS 교체. 끝났고 하자보수 중이다.", u.get("데미안"), c.get("푸른언덕유통")));
 
         assign(logistics, u.get("나이라"), AssignmentRole.PM, true, 100);
         assign(logistics, u.get("엘라이"), AssignmentRole.MEMBER, true, 100);
@@ -217,6 +246,47 @@ public class DemoDataSeeder implements ApplicationRunner {
         if (over.warnings() == null || over.warnings().isEmpty()) {
             log.warn("샘플 데이터: 얀의 투입률 초과 경고가 나오지 않았습니다.");
         }
+
+        seedContracts(logistics, groupware, shop, erp, pos);
+    }
+
+    /**
+     * One example of each contract case: a signed 최초 contract replaced by a signed 변경 (logistics), a running
+     * project with only a 협의 중 contract so it shows "계약 없음" (groupware), an SM contract ending within 30 days
+     * so it shows "곧 만료" (shop), a plain signed contract (ERP), and a completed project with 하자보수 (POS).
+     * Amounts are in won, VAT excluded.
+     */
+    private void seedContracts(Project logistics, Project groupware, Project shop, Project erp, Project pos) {
+        LocalDate today = clock.today();
+        ContractResponse main = contract(logistics, "통합관제 구축 본계약", ContractKind.INITIAL, null,
+                ContractStatus.SIGNED, logistics.getStartDate().minusDays(10), logistics.getStartDate(),
+                logistics.getEndDate().minusMonths(1), 480_000_000L, null);
+        contract(logistics, "1차 변경 (모바일 관제 추가)", ContractKind.CHANGE, main.id(), ContractStatus.SIGNED,
+                today.minusDays(20), logistics.getStartDate(), logistics.getEndDate(), 530_000_000L,
+                "범위 추가로 기간 1개월 연장, 변경 후 총액");
+
+        contract(groupware, "모바일 전환 구축", ContractKind.INITIAL, null, ContractStatus.NEGOTIATING, null,
+                groupware.getStartDate(), groupware.getEndDate(), null, "견적 조율 중, 착수는 먼저 함");
+
+        contract(shop, "쇼핑몰 운영 " + shop.getStartDate().getYear() + "~" + today.plusDays(20).getYear(),
+                ContractKind.INITIAL, null, ContractStatus.SIGNED, shop.getStartDate().minusDays(5),
+                shop.getStartDate(), today.plusDays(20), 60_000_000L, "만료 후 재계약은 새 SM 프로젝트로");
+
+        contract(erp, "ERP 유지보수 연간 계약", ContractKind.INITIAL, null, ContractStatus.SIGNED,
+                erp.getStartDate().minusDays(7), erp.getStartDate(), erp.getEndDate(), 36_000_000L, null);
+
+        contract(pos, "POS 구축 본계약", ContractKind.INITIAL, null, ContractStatus.SIGNED,
+                pos.getStartDate().minusDays(14), pos.getStartDate(), pos.getEndDate(), 150_000_000L, null);
+        projectService.update(pos.getId(), new ProjectUpdateRequest(null, null, ProjectStatus.COMPLETED, null, null,
+                null, null, null, null));
+        contract(pos, "POS 하자보수 (1년, 무상)", ContractKind.WARRANTY, null, ContractStatus.SIGNED,
+                pos.getEndDate(), pos.getEndDate().plusDays(1), pos.getEndDate().plusYears(1), 0L, null);
+    }
+
+    private ContractResponse contract(Project p, String name, ContractKind kind, Long parentId, ContractStatus status,
+            LocalDate signed, LocalDate start, LocalDate end, Long amount, String memo) {
+        return contractService.create(p.getId(), new ContractRequest(name, kind, status, signed, start, end, amount,
+                memo, parentId, null, null, null));
     }
 
     private AssignmentResponse assign(Project p, Long userId, AssignmentRole role, boolean onSite, int allocation) {

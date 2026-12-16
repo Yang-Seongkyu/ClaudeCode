@@ -6,7 +6,7 @@ import java.time.LocalDate;
 
 /**
  * Request body for updating a project. Fields left out (null) stay unchanged.
- * clearEndDate true removes the end date; description "" clears it.
+ * clearEndDate true removes the end date; description "" clears it; clearCustomer true removes the customer.
  */
 public record ProjectUpdateRequest(
         @Pattern(regexp = "(?s).*\\S.*", message = "프로젝트 이름을 입력해 주세요.")
@@ -24,5 +24,9 @@ public record ProjectUpdateRequest(
         Boolean clearEndDate,
 
         @Size(max = 500, message = "설명은 500자 이하로 입력해 주세요.")
-        String description) {
+        String description,
+
+        Long customerId,
+
+        Boolean clearCustomer) {
 }

@@ -1,9 +1,13 @@
 package com.example.app.project;
 
+import com.example.app.customer.ContractRepository;
+import com.example.app.customer.ContractStatus;
+import com.example.app.customer.CustomerRepository;
 import com.example.app.user.UserRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.TreeSet;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -23,6 +27,10 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>A COMPLETED project is read-only (only its status may change); ON_HOLD stays editable.
  *   <li>The type (SI/SM) can't change once the project has assignments.
  *   <li>A total 투입률 over 100% is allowed but returned as a warning.
+ *   <li>Each project gets a 프로젝트 번호 (start year-type-sequence, e.g. 2027-SM-001) at creation that never changes.
+ *   <li>The customer (고객사) can't change once the project has signed or terminated contracts (negotiating
+ *       ones follow the new customer), can't be cleared while it has any contract, and a project with
+ *       contracts can't be deleted.
  * </ul>
  */
 @Service
@@ -32,11 +40,16 @@ public class ProjectService {
     private final ProjectRepository projects;
     private final ProjectAssignmentRepository assignments;
     private final UserRepository users;
+    private final CustomerRepository customers;
+    private final ContractRepository contracts;
 
-    public ProjectService(ProjectRepository projects, ProjectAssignmentRepository assignments, UserRepository users) {
+    public ProjectService(ProjectRepository projects, ProjectAssignmentRepository assignments, UserRepository users,
+            CustomerRepository customers, ContractRepository contracts) {
         this.projects = projects;
         this.assignments = assignments;
         this.users = users;
+        this.customers = customers;
+        this.contracts = contracts;
     }
 
     // ----- projects -----
@@ -62,8 +75,9 @@ public class ProjectService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "직원 " + request.createdBy() + "을(를) 찾을 수 없습니다.");
         }
-        return projects.save(new Project(name, request.type(), status, request.startDate(), request.endDate(),
-                blankToNull(request.description()), request.createdBy()));
+        requireCustomer(request.customerId());
+        return projects.save(new Project(nextCode(request.type(), request.startDate()), name, request.type(), status, request.startDate(), request.endDate(),
+                blankToNull(request.description()), request.createdBy(), request.customerId()));
     }
 
     public Project update(Long id, ProjectUpdateRequest request) {
@@ -77,6 +91,17 @@ public class ProjectService {
                 requireUnusedName(name);
                 project.setName(name);
             }
+        }
+        Long customerId = Boolean.TRUE.equals(request.clearCustomer()) ? null
+                : request.customerId() != null ? request.customerId() : project.getCustomerId();
+        if (!Objects.equals(customerId, project.getCustomerId())) {
+            if (customerId == null ? contracts.existsByProjectId(id)
+                    : contracts.existsByProjectIdAndStatusNot(id, ContractStatus.NEGOTIATING)) {
+                throw conflict(customerId == null ? "계약이 있는 프로젝트는 고객사를 비울 수 없습니다."
+                        : "체결·해지된 계약이 있는 프로젝트는 고객사를 바꿀 수 없습니다.");
+            }
+            requireCustomer(customerId);
+            project.setCustomerId(customerId);
         }
         if (request.type() != null && request.type() != project.getType()) {
             if (assignments.existsByProjectId(id)) {
@@ -104,6 +129,9 @@ public class ProjectService {
         Project project = findById(id);
         if (assignments.existsByProjectId(id)) {
             throw conflict("배정이 있는 프로젝트는 삭제할 수 없습니다. 먼저 배정을 지워 주세요.");
+        }
+        if (contracts.existsByProjectId(id)) {
+            throw conflict("계약이 있는 프로젝트는 삭제할 수 없습니다. 먼저 계약을 지워 주세요.");
         }
         projects.delete(project);
     }
@@ -249,6 +277,20 @@ public class ProjectService {
         }
     }
 
+    /** Next 프로젝트 번호: start year, type and a 3-digit sequence, e.g. 2027-SM-001. */
+    private String nextCode(ProjectType type, LocalDate startDate) {
+        String prefix = startDate.getYear() + "-" + type + "-";
+        String max = projects.maxCodeWithPrefix(prefix);
+        int next = max == null ? 1 : Integer.parseInt(max.substring(prefix.length())) + 1;
+        return prefix + String.format("%03d", next);
+    }
+
+    private void requireCustomer(Long customerId) {
+        if (customerId != null && !customers.existsById(customerId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "고객사 " + customerId + "을(를) 찾을 수 없습니다.");
+        }
+    }
+
     private static void requireEditable(Project project) {
         if (project.getStatus() == ProjectStatus.COMPLETED) {
             throw conflict("완료된 프로젝트는 고칠 수 없습니다. 먼저 상태를 바꿔 주세요.");
@@ -270,7 +312,8 @@ public class ProjectService {
 
     private static boolean changesMoreThanStatus(ProjectUpdateRequest r) {
         return r.name() != null || r.type() != null || r.startDate() != null || r.endDate() != null
-                || r.clearEndDate() != null || r.description() != null;
+                || r.clearEndDate() != null || r.description() != null || r.customerId() != null
+                || r.clearCustomer() != null;
     }
 
     private static String period(LocalDate start, LocalDate end) {

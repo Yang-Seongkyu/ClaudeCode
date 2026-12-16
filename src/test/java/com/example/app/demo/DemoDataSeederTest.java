@@ -8,6 +8,10 @@ import com.example.app.attendance.AttendanceRecord;
 import com.example.app.attendance.AttendanceRecordRepository;
 import com.example.app.attendance.AttendanceStatus;
 import com.example.app.attendance.CorrectionStatus;
+import com.example.app.customer.ContractRepository;
+import com.example.app.customer.ContractResponse;
+import com.example.app.customer.ContractService;
+import com.example.app.customer.CustomerRepository;
 import com.example.app.department.DepartmentRepository;
 import com.example.app.project.AssignmentRequest;
 import com.example.app.project.Project;
@@ -39,13 +43,19 @@ class DemoDataSeederTest {
     @Autowired private ProjectService projectService;
     @Autowired private AttendanceRecordRepository records;
     @Autowired private AttendanceCorrectionRepository corrections;
+    @Autowired private CustomerRepository customers;
+    @Autowired private ContractRepository contracts;
+    @Autowired private ContractService contractService;
 
     @Test
     void seedsTheCompanyOnStartupAndOnlyOnce() {
         assertThat(users.count()).isEqualTo(15);
         assertThat(departments.findAll()).hasSize(3).allSatisfy(d -> assertThat(d.getLeaderId()).isNotNull());
         assertThat(users.findAll()).filteredOn(User::isAdmin).extracting(User::getName).containsExactly("클리프");
-        assertThat(projects.count()).isEqualTo(4);
+        assertThat(projects.count()).isEqualTo(5);
+        assertThat(projects.findAll()).allSatisfy(p -> assertThat(p.getCode()).matches("\\d{4}-(SI|SM)-\\d{3}"));
+        assertThat(customers.count()).isEqualTo(4);
+        assertThat(contracts.count()).isEqualTo(7);
         assertThat(assignments.count()).isEqualTo(15);
 
         assertThat(seeder.seed()).isFalse();
@@ -66,6 +76,22 @@ class DemoDataSeederTest {
 
         assertThat(corrections.findAll()).extracting(c -> c.getStatus())
                 .containsExactlyInAnyOrder(CorrectionStatus.APPROVED, CorrectionStatus.REQUESTED);
+    }
+
+    @Test
+    void contractsShowEveryCase() {
+        Map<String, Project> byName = projects.findAll().stream()
+                .collect(Collectors.toMap(Project::getName, Function.identity()));
+        var logistics = contractService.ofProject(byName.get("물류센터 통합관제 구축").getId());
+        assertThat(logistics).extracting(ContractResponse::superseded).containsExactly(true, false);
+        assertThat(logistics).allSatisfy(c -> assertThat(c.warnings()).isEmpty());
+        assertThat(contractService.ofProject(byName.get("그룹웨어 모바일 전환").getId()))
+                .extracting(c -> c.status().name()).containsExactly("NEGOTIATING");
+        assertThat(contractService.search(null, 30)).extracting(ContractResponse::projectName)
+                .containsExactly("온라인 쇼핑몰 운영");
+        assertThat(byName.get("매장 POS 구축").getStatus().name()).isEqualTo("COMPLETED");
+        assertThat(contractService.ofProject(byName.get("매장 POS 구축").getId()))
+                .extracting(c -> c.kind().name()).containsExactly("INITIAL", "WARRANTY");
     }
 
     @Test

@@ -51,7 +51,9 @@ class ProjectControllerTest {
         jdbc.update("DELETE FROM attendance_corrections");
         jdbc.update("DELETE FROM attendance_records");
         jdbc.update("DELETE FROM project_assignments");
+        jdbc.update("DELETE FROM contracts");
         jdbc.update("DELETE FROM projects");
+        jdbc.update("DELETE FROM customers");
         jdbc.update("UPDATE departments SET leader_id = NULL");
         jdbc.update("UPDATE users SET department_id = NULL");
         jdbc.update("DELETE FROM users");
@@ -93,6 +95,27 @@ class ProjectControllerTest {
                 .andExpect(jsonPath("$.status").value("PLANNED"))
                 .andExpect(jsonPath("$.statusLabel").value("예정"))
                 .andExpect(jsonPath("$.endDate").doesNotExist());
+    }
+
+    @Test
+    void numbersProjectsByStartYearAndType() throws Exception {
+        Long first = project("파이웰 SM 2027", "SM", "2027-01-01", null);
+        project("파이웰 SM 2027 2", "SM", "2027-03-01", null);
+        project("회색갈기 ERP", "SI", "2027-05-01", null);
+        project("파이웰 SM 2028", "SM", "2028-01-01", null);
+        mockMvc.perform(get("/projects"))
+                .andExpect(jsonPath("$[0].code").value("2027-SM-001"))
+                .andExpect(jsonPath("$[1].code").value("2027-SM-002"))
+                .andExpect(jsonPath("$[2].code").value("2027-SI-001"))
+                .andExpect(jsonPath("$[3].code").value("2028-SM-001"));
+
+        // The number never changes, even when the start year or type does; a deleted number isn't reused
+        // unless it was the latest.
+        send("PATCH", "/projects/" + first, "{\"startDate\": \"2026-12-01\", \"type\": \"SI\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("2027-SM-001"));
+        project("파이웰 SM 2027 3", "SM", "2027-09-01", null);
+        mockMvc.perform(get("/projects")).andExpect(jsonPath("$[4].code").value("2027-SM-003"));
     }
 
     @Test

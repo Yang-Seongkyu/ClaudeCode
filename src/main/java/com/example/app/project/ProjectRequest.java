@@ -25,5 +25,8 @@ public record ProjectRequest(
         String description,
 
         /** The user creating it (the page's "현재 사용자"); optional. */
-        Long createdBy) {
+        Long createdBy,
+
+        /** The customer (고객사); optional. */
+        Long customerId) {
 }

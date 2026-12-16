@@ -20,6 +20,10 @@ public class Project {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** 프로젝트 번호 such as 2027-SM-001 (start year, type, sequence); set at creation, never changed. */
+    @Column(nullable = false, unique = true, updatable = false, length = 20)
+    private String code;
+
     @Column(nullable = false, unique = true, length = 100)
     private String name;
 
@@ -45,6 +49,10 @@ public class Project {
     @Column(name = "created_by")
     private Long createdBy;
 
+    /** The customer (고객사) the project is for; null when not set. Fixed once the project has contracts. */
+    @Column(name = "customer_id")
+    private Long customerId;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -52,9 +60,11 @@ public class Project {
         // Required by JPA
     }
 
-    public Project(String name, ProjectType type, ProjectStatus status, LocalDate startDate, LocalDate endDate,
-            String description, Long createdBy) {
+    public Project(String code, String name, ProjectType type, ProjectStatus status, LocalDate startDate, LocalDate endDate,
+            String description, Long createdBy, Long customerId) {
+        this.code = code;
         this.name = name;
+        this.customerId = customerId;
         this.createdBy = createdBy;
         this.type = type;
         this.status = status;
@@ -65,6 +75,7 @@ public class Project {
     }
 
     public Long getId() { return id; }
+    public String getCode() { return code; }
     public String getName() { return name; }
     public ProjectType getType() { return type; }
     public ProjectStatus getStatus() { return status; }
@@ -73,6 +84,7 @@ public class Project {
     public LocalDate getEndDate() { return endDate; }
     public String getDescription() { return description; }
     public Long getCreatedBy() { return createdBy; }
+    public Long getCustomerId() { return customerId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 
     public void setName(String name) { this.name = name; }
@@ -81,4 +93,5 @@ public class Project {
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public void setDescription(String description) { this.description = description; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
 }
