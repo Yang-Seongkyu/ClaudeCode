@@ -10,6 +10,19 @@ services:
       # Don't expose the H2 database console on the public internet
       - key: SPRING_H2_CONSOLE_ENABLED
         value: "false"
-      # Fill the empty test database with 회색갈기SW sample data on every start
+      # Fill an empty database with 회색갈기SW sample data (only when it has no users yet)
       - key: APP_DEMODATA
         value: "true"
+      # Keep the data in TiDB Cloud (MySQL compatible) instead of the H2 file that each deploy wipes.
+      # The connection comes from the Render dashboard (Environment), never from this file:
+      #   DB_URL      jdbc:mysql://<host>:4000/claudecode?sslMode=VERIFY_IDENTITY&enabledTLSProtocols=TLSv1.2,TLSv1.3
+      #   DB_USERNAME the cluster's user, such as xxxxxxxx.root
+      #   DB_PASSWORD the cluster's password
+      - key: SPRING_PROFILES_ACTIVE
+        value: mysql
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
