@@ -6,6 +6,7 @@ public enum AttendanceStatus {
     LATE("지각"),
     EARLY_LEAVE("조퇴"),
     LATE_EARLY_LEAVE("지각·조퇴"),
+    HOLIDAY_WORK("휴일근무"),
     WORKING("근무 중"),
     MISSING_CHECK_OUT("퇴근 기록 없음"),
     ABSENT("결근"),

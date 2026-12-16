@@ -41,6 +41,8 @@ public final class AttendanceViews {
             CorrectionStatus status,
             String statusLabel,
             Long approverId,
+            /** True when the only admin decided their own request. */
+            boolean selfDecided,
             String rejectReason,
             LocalDateTime decidedAt,
             LocalDateTime createdAt) {
