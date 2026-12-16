@@ -52,17 +52,19 @@ class DemoDataSeederTest {
 
     @Test
     void seedsTheCompanyOnStartupAndOnlyOnce() {
-        assertThat(users.count()).isEqualTo(15);
-        assertThat(departments.findAll()).hasSize(3).allSatisfy(d -> assertThat(d.getLeaderId()).isNotNull());
+        assertThat(users.count()).isEqualTo(20);
+        assertThat(departments.findAll()).hasSize(4).allSatisfy(d -> assertThat(d.getLeaderId()).isNotNull());
         assertThat(users.findAll()).filteredOn(User::isAdmin).extracting(User::getName).containsExactly("클리프");
         assertThat(projects.count()).isEqualTo(6);
         assertThat(projects.findAll()).allSatisfy(p -> assertThat(p.getCode()).matches("\\d{4}-(SI|SM)-\\d{3}"));
         assertThat(customers.count()).isEqualTo(4);
         assertThat(contracts.count()).isEqualTo(8);
-        assertThat(assignments.count()).isEqualTo(16);
+        assertThat(assignments.count()).isEqualTo(22);
+        assertThat(users.findAll()).filteredOn(u -> "INTERN".equals(u.getGrade())).extracting(User::getName)
+                .containsExactly("실비아");
 
         assertThat(seeder.seed()).isFalse();
-        assertThat(users.count()).isEqualTo(15);
+        assertThat(users.count()).isEqualTo(20);
     }
 
     @Test

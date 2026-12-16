@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <pre>
  * GET    /users         list all (oldest first)
- * GET    /users/grades  직급 choices, lowest first: [{"code": "STAFF", "label": "사원", "rank": 1}, ...]
+ * GET    /users/grades  직급 choices, lowest first: [{"code": "INTERN", "label": "인턴", "rank": 1}, ...]
  * GET    /users/{id}    get one
  * POST   /users         create   {"name": "홍길동", "email": "hong@example.com", "phone": "010-1234-5678",
  *                                 "grade": "MANAGER", "jobTitle": "백엔드 개발"}

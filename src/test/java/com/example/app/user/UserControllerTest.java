@@ -332,10 +332,10 @@ class UserControllerTest {
         mockMvc.perform(get("/users/grades"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(JobGrade.values().length)))
-                .andExpect(jsonPath("$[0].code").value("STAFF"))
-                .andExpect(jsonPath("$[0].label").value("사원"))
+                .andExpect(jsonPath("$[0].code").value("INTERN"))
+                .andExpect(jsonPath("$[0].label").value("인턴"))
                 .andExpect(jsonPath("$[0].rank").value(1))
-                .andExpect(jsonPath("$[3].label").value("과장"));
+                .andExpect(jsonPath("$[4].label").value("과장"));
     }
 
     @Test
