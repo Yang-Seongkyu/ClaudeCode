@@ -57,6 +57,8 @@
     { page: 'users', href: '/users.html', label: '직원' },
     { page: 'departments', href: '/departments.html', label: '부서' },
     { page: 'projects', href: '/projects.html', label: '프로젝트' },
+    { page: 'attendance', href: '/attendance.html', label: '내 근태' },
+    { page: 'board', href: '/attendance-board.html', label: '근태 현황' },
     { page: 'todo', href: '/todo.html', label: '할 일' }
   ];
 

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 근태</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header" data-page="attendance"></header>
+  <main class="container" x-data="attendancePage()" x-init="init()">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>내 근태</h1>
+
+    <p class="notice" x-show="loaded && !me" x-cloak>위에서 "현재 사용자"를 고르면 출퇴근을 기록할 수 있어요.</p>
+    <p id="error" class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
+
+    <section class="punch" x-show="me && today" x-cloak>
+      <p class="punch-date" x-text="today ? dateLabel(today.date) : ''"></p>
+      <p class="punch-clock" x-text="clock"></p>
+      <button type="button" id="punch-button" class="punch-button" :class="{ out: today && today.checkIn }"
+              x-show="today && !today.checkOut" :disabled="busy" @click="punch()"
+              x-text="today && today.checkIn ? '퇴근' : '출근'"></button>
+      <p class="punch-done" x-show="today && today.checkOut">오늘 근무를 마쳤어요. 수고했어요!</p>
+      <p class="punch-status">
+        <span x-text="'출근 ' + (today && today.checkIn ? hm(today.checkIn) : '-')"></span> ·
+        <span x-text="'퇴근 ' + (today && today.checkOut ? hm(today.checkOut) : '-')"></span>
+        <span class="badge" :class="badgeClass(today && today.status)" x-show="today && today.status" x-text="today && today.statusLabel"></span>
+      </p>
+      <p class="muted">근무 시간 09:00~18:00 · 09:00을 넘겨 출근하면 지각, 18:00 전에 퇴근하면 조퇴예요.</p>
+    </section>
+
+    <section x-show="me" x-cloak>
+      <div class="filter">
+        <label>월 <input type="month" x-model="month" @change="loadMonth()"></label>
+        <span class="count" x-text="summary()"></span>
+      </div>
+      <table class="assign-table month-table">
+        <thead><tr><th>날짜</th><th>출근</th><th>퇴근</th><th>상태</th><th></th></tr></thead>
+        <tbody>
+          <template x-for="d in days" :key="d.date">
+            <tr :class="{ off: !d.workday }">
+              <td x-text="dateLabel(d.date) + (d.holidayName ? ' ' + d.holidayName : '')"></td>
+              <td x-text="d.checkIn ? hm(d.checkIn) : ''"></td>
+              <td x-text="d.checkOut ? hm(d.checkOut) : ''"></td>
+              <td>
+                <span class="badge" :class="badgeClass(d.status)" x-show="d.status" x-text="d.statusLabel"></span>
+                <span class="badge badge-pending" x-show="d.pendingCorrection">정정 신청 중</span>
+              </td>
+              <td class="row-actions">
+                <button type="button" class="secondary-btn" x-show="canRequest(d)" @click="openCorrection(d)">정정 요청</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+
+      <template x-if="correction">
+        <form id="correction-form" class="user-editor panel" novalidate @submit.prevent="sendCorrection()" @keydown.escape.prevent="correction = null">
+          <strong x-text="dateLabel(correction.date) + ' 정정 요청'"></strong>
+          <div class="field-row">
+            <label class="field"><span>출근 시각</span><input type="time" x-model="correction.newCheckIn"></label>
+            <label class="field"><span>퇴근 시각</span><input type="time" x-model="correction.newCheckOut"></label>
+          </div>
+          <label class="field"><span>사유 <span class="required">*</span></span>
+            <input type="text" maxlength="200" placeholder="출근 버튼을 깜빡했어요" x-model="correction.reason" x-init="$el.focus()">
+          </label>
+          <div class="user-actions">
+            <button type="submit" :disabled="busy">요청 보내기</button>
+            <button type="button" class="secondary-btn" @click="correction = null">취소</button>
+          </div>
+        </form>
+      </template>
+
+      <h2>내 정정 요청</h2>
+      <ul class="user-list">
+        <template x-for="c in myCorrections" :key="c.id">
+          <li class="user-item">
+            <div class="user-info">
+              <span class="user-name"><span x-text="dateLabel(c.workDate)"></span> <span class="badge" :class="'badge-c-' + c.status.toLowerCase()" x-text="c.statusLabel"></span></span>
+              <span class="user-meta" x-text="changeText(c)"></span>
+              <span class="user-meta" x-text="'사유: ' + c.reason + (c.rejectReason ? ' · 반려 사유: ' + c.rejectReason : '')"></span>
+            </div>
+          </li>
+        </template>
+      </ul>
+      <p class="empty" x-show="myCorrections.length === 0">정정 요청이 없어요.</p>
+    </section>
+  </main>
+  <script src="common.js"></script>
+  <script src="attendance-common.js"></script>
+  <script src="attendance.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
+</body>
+</html>

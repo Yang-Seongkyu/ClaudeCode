@@ -1,0 +1,92 @@
+# ERD
+
+The schema as Flyway builds it (`src/main/resources/db/migration`, V1–V5). Planning notes live in Notion;
+this file follows the code, so update it with every migration.
+
+```mermaid
+erDiagram
+  departments ||--o{ users : "소속 (department_id)"
+  users |o--o{ departments : "팀장 (leader_id)"
+  departments |o--o{ departments : "상위 부서 (parent_id)"
+  projects ||--o{ project_assignments : "배정"
+  users ||--o{ project_assignments : "배정"
+  users ||--o{ attendance_records : "하루 1행"
+  attendance_records ||--o{ attendance_corrections : "정정 요청"
+  users ||--o{ attendance_corrections : "요청자 / 처리자"
+
+  users {
+    bigint id PK
+    varchar name
+    varchar email UK
+    varchar phone
+    varchar grade "직급 코드 (JobGrade)"
+    varchar job_title "담당업무"
+    bigint department_id FK
+    boolean is_admin
+    timestamp created_at
+  }
+  departments {
+    bigint id PK
+    varchar name UK
+    bigint parent_id FK
+    bigint leader_id FK "팀장"
+    timestamp created_at
+  }
+  projects {
+    bigint id PK
+    varchar name UK
+    varchar type "SI | SM"
+    varchar status "PLANNED | IN_PROGRESS | ON_HOLD | COMPLETED"
+    date start_date
+    date end_date "null = 미정"
+    varchar description
+    timestamp created_at
+  }
+  project_assignments {
+    bigint id PK
+    bigint project_id FK
+    bigint user_id FK
+    varchar role "PM | MEMBER"
+    boolean on_site "상주, SI만"
+    int allocation "투입률 %"
+    date start_date
+    date end_date "null = 무기한"
+    timestamp created_at
+  }
+  attendance_records {
+    bigint id PK
+    bigint user_id FK "UK with work_date"
+    date work_date
+    time check_in
+    time check_out
+    varchar status "last computed status"
+    boolean vacation
+    varchar work_type "OFFICE"
+    timestamp created_at
+  }
+  attendance_corrections {
+    bigint id PK
+    bigint attendance_id FK
+    bigint requester_id FK
+    time new_check_in
+    time new_check_out
+    varchar reason
+    varchar status "REQUESTED | APPROVED | REJECTED"
+    bigint approver_id FK
+    varchar reject_reason
+    timestamp decided_at
+    timestamp created_at
+  }
+  holidays {
+    date holiday_date PK
+    varchar name
+  }
+  todo {
+    bigint id PK
+    varchar title
+    boolean done
+    timestamp created_at
+  }
+```
+
+Business rules that the schema doesn't enforce are in `ProjectService` and `AttendanceService`.

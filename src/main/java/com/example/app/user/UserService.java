@@ -1,5 +1,7 @@
 package com.example.app.user;
 
+import com.example.app.attendance.AttendanceCorrectionRepository;
+import com.example.app.attendance.AttendanceRecordRepository;
 import com.example.app.department.DepartmentRepository;
 import com.example.app.project.ProjectAssignmentRepository;
 import java.util.List;
@@ -17,12 +19,17 @@ public class UserService {
     private final UserRepository repository;
     private final DepartmentRepository departmentRepository;
     private final ProjectAssignmentRepository assignmentRepository;
+    private final AttendanceRecordRepository attendanceRepository;
+    private final AttendanceCorrectionRepository correctionRepository;
 
     public UserService(UserRepository repository, DepartmentRepository departmentRepository,
-            ProjectAssignmentRepository assignmentRepository) {
+            ProjectAssignmentRepository assignmentRepository, AttendanceRecordRepository attendanceRepository,
+            AttendanceCorrectionRepository correctionRepository) {
         this.repository = repository;
         this.departmentRepository = departmentRepository;
         this.assignmentRepository = assignmentRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.correctionRepository = correctionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -87,6 +94,10 @@ public class UserService {
         if (assignmentRepository.existsByUserId(id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "프로젝트에 배정된 직원은 삭제할 수 없습니다. 먼저 배정을 지워 주세요.");
+        }
+        if (attendanceRepository.existsByUserId(id) || correctionRepository.existsByApproverId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "근태 기록이 있거나 정정 요청을 처리한 직원은 삭제할 수 없습니다.");
         }
         departmentRepository.clearLeader(id); // A deleted user can't stay 팀장 of a department
         repository.delete(user);
