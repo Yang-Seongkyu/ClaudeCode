@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>투입 현황</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header" data-page="dashboard"></header>
+  <main class="container container-wide" x-data="dashboardPage()" x-init="init()">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>투입 현황</h1>
+    <p class="muted dash-basis" x-show="summary" x-cloak>
+      기준일 <span class="mono" x-text="summary && summary.date"></span> · 배정 계획 기준 (휴가·실제 공수는 아직 반영하지 않아요)
+    </p>
+
+    <p class="notice" x-show="forbidden" x-cloak>투입 현황은 관리자, 팀장, 진행 중인 프로젝트의 PM이 볼 수 있어요. 위에서 "현재 사용자"를 바꿔 보세요.</p>
+    <p id="error" class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
+
+    <section x-show="summary" x-cloak>
+      <!-- 1. 요약 -->
+      <div class="stat-grid" id="summary">
+        <div class="stat">
+          <span class="stat-label">진행 중 프로젝트</span>
+          <span class="stat-value" x-text="summary ? summary.inProgressSi + summary.inProgressSm + summary.inProgressInternal : ''"></span>
+          <span class="stat-note" x-text="summary ? 'SI ' + summary.inProgressSi + ' · SM ' + summary.inProgressSm + ' · 사내 ' + summary.inProgressInternal : ''"></span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">이번 달 평균 투입률</span>
+          <span class="stat-value" x-text="summary && summary.averageAllocation !== null ? summary.averageAllocation + '%' : '-'"></span>
+          <span class="stat-note">전 직원 월 투입률 평균</span>
+        </div>
+        <a class="stat stat-link" href="#available" @click="showIdleOnly()">
+          <span class="stat-label">유휴 인력</span>
+          <span class="stat-value" x-text="summary ? summary.idle + '명' : ''"></span>
+          <span class="stat-note">오늘 배정 0%</span>
+        </a>
+        <a class="stat stat-link" href="#ending">
+          <span class="stat-label">30일 안에 끝나는 배정</span>
+          <span class="stat-value" x-text="summary ? summary.endingSoon + '건' : ''"></span>
+          <span class="stat-note" :class="{ 'stat-warn': summary && summary.endingSoonWithoutNext > 0 }"
+                x-text="summary ? '다음 배정 없음 ' + summary.endingSoonWithoutNext + '명' : ''"></span>
+        </a>
+        <div class="stat" :class="{ 'stat-alert': summary && summary.overloaded > 0 }">
+          <span class="stat-label">이번 달 100% 초과</span>
+          <span class="stat-value" x-text="summary ? summary.overloaded + '명' : ''"></span>
+          <span class="stat-note">하루라도 100%를 넘는 사람</span>
+        </div>
+      </div>
+
+      <!-- 2. 인력 투입표 -->
+      <h2 id="table">인력 투입표</h2>
+      <div class="filter">
+        <span>
+          <span class="month-step">
+            <button type="button" class="secondary-btn" @click="shiftMonths(-1)" aria-label="이전 달">◀</button>
+            <span class="mono" x-text="rangeLabel()"></span>
+            <button type="button" class="secondary-btn" @click="shiftMonths(1)" aria-label="다음 달">▶</button>
+          </span>
+          <label>부서
+            <select x-model.number="tableDept">
+              <option value="0">전체</option>
+              <template x-for="d in departments()" :key="d.id"><option :value="d.id" x-text="d.name"></option></template>
+              <option value="-1">부서 없음</option>
+            </select>
+          </label>
+          <label>직급
+            <select x-model="tableGrade">
+              <option value="">전체</option>
+              <template x-for="g in grades" :key="g.code"><option :value="g.code" x-text="g.label"></option></template>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" x-model="idleOnly"> 오늘 유휴만</label>
+          <label class="check"><input type="checkbox" x-model="overOnly"> 100% 초과만</label>
+        </span>
+        <span class="legend heat-legend">
+          <span><i class="heat heat-0"></i>0%</span><span><i class="heat heat-1"></i>1~49</span>
+          <span><i class="heat heat-2"></i>50~99</span><span><i class="heat heat-3"></i>100</span>
+          <span><i class="heat heat-over"></i>100 초과</span>
+        </span>
+      </div>
+      <div class="board-wrap">
+        <table class="board heat-table" id="allocation-table" x-show="table">
+          <thead>
+            <tr>
+              <th class="sticky">직원</th>
+              <template x-for="m in (table ? table.months : [])" :key="m">
+                <th :class="{ 'this-month': m === thisMonth() }" x-text="monthLabel(m)"></th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="g in groups()" :key="g.key">
+              <tr :class="g.header ? 'group-row' : ''">
+                <th class="sticky">
+                  <template x-if="g.header"><span x-text="g.name"></span></template>
+                  <template x-if="!g.header">
+                    <span><span x-text="g.row.name"></span> <span class="muted small" x-text="g.row.gradeLabel || ''"></span></span>
+                  </template>
+                </th>
+                <template x-for="(c, i) in (g.header ? [] : g.row.months)" :key="i">
+                  <td :class="heatClass(c)" :title="cellTitle(g.row, c)">
+                    <span class="heat-value" x-text="c.average === null ? '-' : c.average + '%'"></span>
+                    <span class="peak" x-show="c.peak > 100" x-text="'▲' + c.peak"></span>
+                    <span class="onsite-mark" x-show="c.onSite">상주</span>
+                  </td>
+                </template>
+                <template x-if="g.header"><td :colspan="table.months.length" class="group-fill"></td></template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small">칸 숫자는 그 달 영업일(주말·공휴일 제외)의 평균 투입률이고, ▲는 하루라도 100%를 넘은 날의 최대치예요. 칸에 마우스를 올리면 프로젝트별 내역이 보여요.</p>
+
+      <!-- 3. 곧 끝나는 배정 -->
+      <h2 id="ending">곧 끝나는 배정</h2>
+      <div class="filter">
+        <span>
+          <label>기간
+            <select x-model.number="withinDays" @change="loadEnding()">
+              <option value="30">30일 안</option><option value="60">60일 안</option><option value="90">90일 안</option>
+            </select>
+          </label>
+          <span class="muted small" x-show="summary && summary.viewer.role === 'PM'">PM은 자기 프로젝트의 배정만 보여요.</span>
+        </span>
+        <span class="count" x-text="ending.length + '건'"></span>
+      </div>
+      <table class="assign-table" id="ending-table" x-show="ending.length">
+        <thead><tr><th>직원</th><th>프로젝트</th><th>역할</th><th>종료일</th><th>남은 일수</th><th>다음 배정</th><th>남는 투입률</th></tr></thead>
+        <tbody>
+          <template x-for="e in ending" :key="e.assignmentId">
+            <tr :class="{ 'row-alert': e.noNext }">
+              <td><span x-text="e.userName"></span> <span class="muted small" x-text="e.departmentName || ''"></span></td>
+              <td class="wide"><a :href="'/projects.html#' + e.projectId"><span class="mono" x-text="e.projectCode"></span> <span x-text="e.projectName"></span></a></td>
+              <td>
+                <span x-text="e.role === 'PM' ? 'PM' : '멤버'"></span>
+                <span class="badge badge-onsite" x-show="e.onSite">상주</span>
+                <span class="badge badge-alert" x-show="e.pmGap">PM 공백 예정</span>
+              </td>
+              <td class="mono" x-text="e.endDate"></td>
+              <td class="mono" x-text="'D-' + e.daysLeft"></td>
+              <td>
+                <template x-if="e.next"><span><span class="mono" x-text="e.next.startDate"></span> <span x-text="e.next.projectName"></span></span></template>
+                <template x-if="!e.next"><span class="muted">없음</span></template>
+                <span class="badge badge-alert" x-show="e.noNext">다음 배정 없음</span>
+              </td>
+              <td class="mono" x-text="e.remainingAllocation + '%'"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p class="empty" x-show="!ending.length">이 기간에 끝나는 배정이 없어요.</p>
+
+      <!-- 4. 투입 가능 인력 찾기 -->
+      <h2 id="available">투입 가능 인력 찾기</h2>
+      <form class="assign-form search-form" novalidate @submit.prevent="search()">
+        <label>시작일 <input type="date" x-model="find.start" required></label>
+        <label>종료일 <input type="date" x-model="find.end" required></label>
+        <label>필요 투입률 <input type="number" class="pct" min="1" max="100" step="10" x-model.number="find.allocation"> %</label>
+        <label class="check"><input type="checkbox" x-model="find.onSite"> 상주 SI</label>
+        <label>부서
+          <select x-model.number="find.departmentId">
+            <option value="0">전체</option>
+            <template x-for="d in departments()" :key="d.id"><option :value="d.id" x-text="d.name"></option></template>
+          </select>
+        </label>
+        <label>직급
+          <select x-model="find.grade">
+            <option value="">전체</option>
+            <template x-for="g in grades" :key="g.code"><option :value="g.code" x-text="g.label"></option></template>
+          </select>
+        </label>
+        <button type="submit" :disabled="busy">찾기</button>
+      </form>
+      <p class="error" role="alert" x-show="findError" x-text="findError" x-cloak></p>
+      <template x-if="found">
+        <div>
+          <p class="notice" x-show="found.past">지난 기간이에요. 그때의 배정 계획으로 계산했어요.</p>
+          <p class="muted small">
+            <span x-text="found.start + ' ~ ' + found.end + ' · 영업일 ' + found.businessDays + '일 · 필요 ' + found.allocation + '%'"></span>
+            <span x-show="found.onSite"> · 상주: 이 기간에 다른 배정이 하나도 없는 사람만</span>
+          </p>
+          <table class="assign-table" id="available-table" x-show="found.candidates.length">
+            <thead><tr><th>직원</th><th>직급</th><th>최대 기준 여유</th><th>평균 여유</th><th>겹치는 배정</th><th>완전히 비는 날</th></tr></thead>
+            <tbody>
+              <template x-for="c in found.candidates" :key="c.userId">
+                <tr>
+                  <td><span x-text="c.name"></span> <span class="muted small" x-text="c.departmentName || '부서 없음'"></span></td>
+                  <td x-text="c.gradeLabel || '-'"></td>
+                  <td class="mono"><span x-text="c.maxFree + '%'"></span>
+                    <span class="badge badge-over" x-show="c.partlyShort">일부 기간 부족</span></td>
+                  <td class="mono" x-text="c.averageFree + '%'"></td>
+                  <td class="wide">
+                    <template x-for="a in c.overlapping" :key="a.assignmentId">
+                      <div class="small"><span x-text="a.projectName"></span> <span class="mono muted" x-text="a.allocation + '% · ~' + a.endDate"></span></div>
+                    </template>
+                    <span class="muted" x-show="!c.overlapping.length">없음</span>
+                  </td>
+                  <td class="mono" x-text="c.freeFrom ? c.freeFrom + '부터' : '지금'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p class="empty" x-show="!found.candidates.length">조건에 맞는 사람이 없어요. 기간이나 투입률을 바꿔 보세요.</p>
+          <p class="muted small">배정은 <a href="/projects.html">프로젝트 화면</a>에서 해 주세요. 배정 규칙은 거기서 한 번 더 확인해요.</p>
+        </div>
+      </template>
+
+      <!-- 5. 프로젝트별 투입 -->
+      <h2 id="projects">프로젝트별 투입</h2>
+      <p class="muted small">예정·진행 중·보류 프로젝트. 인원과 PM은 기준일 기준, 계획 M/M은 끝난 배정까지 포함한 프로젝트 전체 계획이에요.</p>
+      <table class="assign-table" id="project-table" x-show="projects.length">
+        <thead><tr><th>프로젝트</th><th>유형</th><th>상태</th><th>기간·진행률</th><th>인원</th><th>PM</th><th>계획 M/M</th></tr></thead>
+        <tbody>
+          <template x-for="p in projects" :key="p.projectId">
+            <tr>
+              <td class="wide"><a :href="'/projects.html#' + p.projectId"><span class="mono" x-text="p.code"></span> <span x-text="p.name"></span></a></td>
+              <td>
+                <span class="badge" :class="p.internal ? 'badge-status' : (p.type === 'SI' ? 'badge-si' : 'badge-sm')" x-text="p.internal ? '사내' : p.type"></span>
+                <span class="badge badge-onsite" x-show="p.onSite">상주</span>
+              </td>
+              <td><span class="badge badge-status" x-text="p.statusLabel"></span></td>
+              <td>
+                <div class="small mono" x-text="p.startDate + ' ~ ' + p.endDate"></div>
+                <div class="progress"><span :style="'width:' + p.progress + '%'"></span></div>
+                <span class="small muted" x-text="p.progress + '%'"></span>
+                <span class="badge badge-alert" x-show="p.progressNote === '종료일 지남'" x-text="p.progressNote"></span>
+                <span class="small muted" x-show="p.progressNote === '시작 전'">시작 전</span>
+                <span class="badge badge-over" x-show="p.endingSoon">30일 안에 종료</span>
+              </td>
+              <td class="mono">
+                <span x-text="p.headcount + '명'"></span>
+                <span class="badge badge-alert" x-show="p.nobodyAssigned && p.status !== 'PLANNED'">인원 없음</span>
+              </td>
+              <td>
+                <span x-text="p.pmName || ''"></span>
+                <span class="badge badge-alert" x-show="p.noPm">PM 없음</span>
+              </td>
+              <td class="mono" x-text="p.plannedManMonths.toFixed(1)"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </section>
+  </main>
+  <script src="common.js"></script>
+  <script src="dashboard.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
+</body>
+</html>

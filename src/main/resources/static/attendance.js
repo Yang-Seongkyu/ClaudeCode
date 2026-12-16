@@ -13,6 +13,7 @@ function attendancePage() {
     days: [],
     myCorrections: [],
     correction: null,
+    schedule: null, // 내 투입 일정: GET /dashboard/my-schedule
 
     dateLabel: d => A.dateLabel(d),
     hm: t => A.hm(t),
@@ -36,7 +37,7 @@ function attendancePage() {
       if (!me || !this.me || me.id !== this.me.id) this.correction = null;
       this.me = me;
       this.error = '';
-      if (!me) { this.today = null; this.days = []; this.myCorrections = []; return; }
+      if (!me) { this.today = null; this.days = []; this.myCorrections = []; this.schedule = null; return; }
       try {
         const [today, days, mine] = await Promise.all([
           App.api('GET', '/attendance/today?userId=' + me.id),
@@ -49,6 +50,41 @@ function attendancePage() {
       } catch (e) {
         this.error = e.message;
       }
+      try {
+        this.schedule = await App.api('GET', '/dashboard/my-schedule?userId=' + me.id);
+      } catch (e) {
+        this.schedule = null;
+      }
+    },
+
+    monthLabel(m) {
+      return m.slice(2, 4) + '년 ' + Number(m.slice(5)) + '월';
+    },
+
+    // Same colour steps as the 투입 현황 page.
+    heatClass(c) {
+      if (c.average === null) return 'heat-none';
+      if (c.average > 100) return 'heat-over';
+      if (c.average === 100) return 'heat-3';
+      if (c.average >= 50) return 'heat-2';
+      return c.average > 0 ? 'heat-1' : 'heat-0';
+    },
+
+    scheduleTitle(c) {
+      if (c.average === null) return c.month + ' 영업일 없음';
+      return [c.month + ' 평균 ' + c.average + '% · 최대 ' + c.peak + '%']
+        .concat(c.assignments.map(a => '· ' + a.projectName + ' ' + a.allocation + '% (' + a.startDate + ' ~ ' + a.endDate + ')'))
+        .join('\n');
+    },
+
+    // "붉은사막 물류 SI 100% (~2027-02-10) · ..." for every assignment shown in the strip.
+    scheduleProjects() {
+      if (!this.schedule) return '';
+      const seen = new Map();
+      this.schedule.months.forEach(c => c.assignments.forEach(a => seen.set(a.assignmentId, a)));
+      if (seen.size === 0) return '이 기간에 배정된 프로젝트가 없어요.';
+      return [...seen.values()].map(a => a.projectName + ' ' + a.allocation + '% (' + a.startDate.slice(5) + ' ~ '
+        + a.endDate.slice(5) + ')').join(' · ');
     },
 
     async loadMonth() {

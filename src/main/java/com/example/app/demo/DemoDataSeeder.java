@@ -51,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Fills an empty database with sample data for 회색갈기SW: 15 employees in 3 departments, 4 customers,
- * 6 projects (each with its automatic 프로젝트 번호; one 사내) with 15 assignments and 8 contracts, and attendance from the first day of last month up to yesterday
+ * 6 projects (each with its automatic 프로젝트 번호; one 사내) with 16 assignments and 8 contracts, and attendance from the first day of last month up to yesterday
  * (so last month's board has no empty 결근 days). Dates are counted back from today, so the
  * data always looks current.
  *
@@ -169,7 +169,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 new Person("칼", "carl", JobGrade.STAFF, "개발2팀", "QA", false),
                 new Person("로니", "ronnie", JobGrade.STAFF, "개발2팀", "프론트엔드 개발", false),
                 new Person("콘래드", "conrad", JobGrade.ASSISTANT_MANAGER, "개발1팀", "인프라·DevOps", false),
-                new Person("윈스턴", "winston", JobGrade.STAFF, "경영지원팀", "회계", false));
+                new Person("윈스턴", "winston", JobGrade.STAFF, null, "회계 (계약직, 부서 미정)", false));
         Map<String, Long> ids = new LinkedHashMap<>();
         int n = 1;
         for (Person p : people) {
@@ -204,9 +204,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     /**
-     * SI 2 (one on-site, one off-site) and SM 2. 얀 is on an SI at 60% and an SM at 50% at the same time,
-     * so the projects page shows the over-100% warning. The on-site SI team (나이라, 엘라이, 마티아스) has
-     * nothing else, so assigning any of them elsewhere shows the on-site block.
+     * SI 2 (one on-site, one off-site) and SM 2. The on-site SI team (나이라, 엘라이, 마티아스) has nothing
+     * else, so assigning any of them elsewhere shows the on-site block. For the 투입 현황 dashboard:
+     * 얀 is on an SI at 60% and, for two weeks this month, an SM at 50% (the over-100% warning, a monthly
+     * average under 100 with a peak of 110); 엘라이 starts on-site in the middle of this month; 로니's SM work
+     * ended last month (idle, no next assignment); the shop SM ends within 30 days, with 엔드류 moving straight
+     * on to the groupware SI and 웅카 left with nothing; 데미안's PM assignment on the groupware SI ends while
+     * the project goes on (PM 공백 예정); 윈스턴 has no department; the 사내 project has nobody yet.
      */
     private void seedProjects(Map<String, Long> u, Map<String, Long> c) {
         LocalDate month = clock.today().withDayOfMonth(1);
@@ -248,10 +252,10 @@ public class DemoDataSeeder implements ApplicationRunner {
                 u.get("마리우스"), null, true, null));
 
         assign(logistics, u.get("나이라"), AssignmentRole.PM, true, 100);
-        assign(logistics, u.get("엘라이"), AssignmentRole.MEMBER, true, 100);
+        assign(logistics, u.get("엘라이"), AssignmentRole.MEMBER, true, 100, month.plusDays(14), logisticsEnd);
         assign(logistics, u.get("마티아스"), AssignmentRole.MEMBER, true, 100);
 
-        assign(groupware, u.get("데미안"), AssignmentRole.PM, false, 50);
+        assign(groupware, u.get("데미안"), AssignmentRole.PM, false, 50, groupware.getStartDate(), today.plusDays(25));
         assign(groupware, u.get("얀"), AssignmentRole.MEMBER, false, 60);
         assign(groupware, u.get("디에데릭"), AssignmentRole.MEMBER, false, 100);
         assign(groupware, u.get("칼"), AssignmentRole.MEMBER, false, 50);
@@ -262,12 +266,15 @@ public class DemoDataSeeder implements ApplicationRunner {
         assign(shop, u.get("칼"), AssignmentRole.MEMBER, false, 30);
 
         assign(erp, u.get("드웨인"), AssignmentRole.PM, false, 50);
-        assign(erp, u.get("로니"), AssignmentRole.MEMBER, false, 50);
+        assign(erp, u.get("로니"), AssignmentRole.MEMBER, false, 50, erpStart, month.minusDays(1));
         assign(erp, u.get("콘래드"), AssignmentRole.MEMBER, false, 50);
-        AssignmentResponse over = assign(erp, u.get("얀"), AssignmentRole.MEMBER, false, 50);
+        AssignmentResponse over = assign(erp, u.get("얀"), AssignmentRole.MEMBER, false, 50, month.plusDays(7),
+                month.plusDays(20));
         if (over.warnings() == null || over.warnings().isEmpty()) {
             log.warn("샘플 데이터: 얀의 투입률 초과 경고가 나오지 않았습니다.");
         }
+        assign(groupware, u.get("엔드류"), AssignmentRole.MEMBER, false, 50, shop.getEndDate().plusDays(1),
+                groupware.getEndDate());
 
         seedContracts(logistics, pos);
     }
@@ -298,8 +305,12 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private AssignmentResponse assign(Project p, Long userId, AssignmentRole role, boolean onSite, int allocation) {
-        return projectService.assign(p.getId(), new AssignmentRequest(userId, role, onSite, allocation,
-                p.getStartDate(), p.getEndDate()));
+        return assign(p, userId, role, onSite, allocation, p.getStartDate(), p.getEndDate());
+    }
+
+    private AssignmentResponse assign(Project p, Long userId, AssignmentRole role, boolean onSite, int allocation,
+            LocalDate start, LocalDate end) {
+        return projectService.assign(p.getId(), new AssignmentRequest(userId, role, onSite, allocation, start, end));
     }
 
     /**
