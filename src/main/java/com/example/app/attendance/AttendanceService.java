@@ -33,7 +33,8 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>Check-in after 09:00 (09:00:59 still counts as 09:00) is 지각; check-out before 18:00 is 조퇴.
  *   <li>A past work day with no check-in is 결근; with check-in but no check-out it is 퇴근 기록 없음.
- *   <li>Weekends and holidays are not work days. An admin can mark a day as 휴가.
+ *   <li>Weekends and holidays are not work days; working on one is never 지각 or 조퇴. An admin can mark a
+ *       day as 휴가.
  *   <li>Recorded times change only through a correction request that the requester's 팀장 or an admin
  *       approves (not the requester). While no admin exists, anyone but the requester may decide.
  * </ul>
@@ -256,6 +257,7 @@ public class AttendanceService {
         if (r.getCheckOut() == null) {
             return date.isBefore(today) ? AttendanceStatus.MISSING_CHECK_OUT : AttendanceStatus.WORKING;
         }
+        if (!workday) return AttendanceStatus.NORMAL; // weekend or holiday work: no 지각·조퇴
         boolean late = r.getCheckIn().truncatedTo(ChronoUnit.MINUTES).isAfter(START);
         boolean early = r.getCheckOut().isBefore(END);
         if (late && early) return AttendanceStatus.LATE_EARLY_LEAVE;

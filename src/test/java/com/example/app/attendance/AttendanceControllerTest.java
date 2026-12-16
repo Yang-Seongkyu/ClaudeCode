@@ -143,6 +143,14 @@ class AttendanceControllerTest {
     }
 
     @Test
+    void weekendWorkIsNeverLate() throws Exception {
+        at("2027-01-16T11:00:00"); // Saturday
+        punch("check-in", yan).andExpect(jsonPath("$.workday").value(false));
+        at("2027-01-16T15:00:00");
+        punch("check-out", yan).andExpect(jsonPath("$.status").value("NORMAL"));
+    }
+
+    @Test
     void monthMarksAbsentMissingCheckOutWeekendsAndHolidays() throws Exception {
         postJson("/holidays", "{\"date\": \"2027-01-11\", \"name\": \"창립기념일\"}").andExpect(status().isCreated());
         postJson("/holidays", "{\"date\": \"2027-01-11\", \"name\": \"중복\"}").andExpect(status().isConflict());
