@@ -13,8 +13,9 @@ Guidance for Claude Code (local and cloud sessions) working in this repository.
 When work is split across several Claude sessions, the user uses these names:
 
 - **태희** (Taehee): lead. Gives tasks to the other agents, integrates and tests their work, and reports to the user.
-- **얀** (Yan): web UI (`src/main/resources/static`).
-- **나이라** (Naira): database and persistence (H2 settings, `application.properties`).
+- **얀** (Yan): web UI (`src/main/resources/static`): pages, `style.css`, `common.js`, page tests in `src/test/java/com/example/app/web`.
+- **나이라** (Naira): database and API: Flyway migrations (both `db/migration` and `db/mysql`), entities, services, controllers and their tests, `DemoDataSeeder`, `docs/erd.md`.
+- 얀 and 나이라 are Claude subagents that 태희 starts for a task (they don't remember earlier work). Their onboarding briefing, with what changed since 2026-12-02, is the Notion page "안녕클로드코드 · 얀·나이라 복귀 브리핑" (https://app.notion.com/p/4386f00e8a8a81d4a9b7efa9bc7985b5); give it to them with each task. The sample data also has employees named 얀 and 나이라: don't confuse them.
 - **구름** (Gureum): the Antigravity CLI agent (`agy`, a Google model, not a Claude session). Review and second opinion only: reviews code and PRs from another model's view, cross-checks bug causes, and suggests test and edge cases. It doesn't change files unless asked. Its role is in `for_agy/gureum.md`, loaded by `.agents/rules/gureum.md`.
 - **코디** (Kodi): the OpenAI Codex CLI agent (`codex`, not a Claude session). Verification: analyzes the test and live API results 태희 gives it, diagnoses build and run problems, and checks that the web UI matches the API. It doesn't change source files unless asked. It is 코디 only in sessions opened on this repository: `AGENTS.md` (meant for Codex; it tells other agents to ignore it) points it to `for_codex/kodi.md`. Nothing is set globally in `~/.codex`.
 
@@ -48,11 +49,12 @@ Order for a code change: implement, run the tests and live checks and have 코�
 
 Give each agent a clear set of files it may change so parallel work doesn't conflict.
 
-Workflow:
+Workflow (decided by the user 2026-12-16: one branch, one PR):
 
-1. **얀 / 나이라** do their task, run `./gradlew test` and a live check, and commit locally. They do **not** push to GitHub. They send the lead a report plus their commits as a patch (`git format-patch origin/main --stdout`, between `=====PATCH START=====` and `=====PATCH END=====` lines), including each changed file's blob hash.
-2. **태희** applies the patches, checks that the files match the reported blob hashes (`git hash-object <file>`), integrates, and runs all tests and a live check. Patches sent as messages can arrive with `<`, `>`, `&` turned into `&lt;`, `&gt;`, `&amp;`, so restore them before applying.
-3. **태희** reports the result to the user and pushes only after the user approves.
+1. **태희** creates the feature branch, fixes the API shape first (request/response fields in `docs/api.md`) so 얀 and 나이라 can work at the same time, and gives each of them the files they may change.
+2. **얀 / 나이라** work on that branch, only in their own files, run `./gradlew test`, and commit with English imperative messages. They don't push or open PRs; they report to 태희 what they changed and anything left open.
+3. **태희** integrates, runs all tests and a live check, has 코디 check the results and 구름 review the branch, then pushes the branch and opens one PR.
+4. **The user** reviews the PR and decides whether to merge.
 
 ## Repository
 
@@ -92,5 +94,5 @@ Workflow:
 ## Conventions
 
 - Don't commit secrets: `.env`, keys, and `.claude/settings.local.json` are already in `.gitignore`.
-- Ask before pushing or creating anything on GitHub.
+- Push only feature branches and open PRs for them; never push to `main`. The user decides every merge. Ask before creating anything else on GitHub.
 - Write commit messages in English, in the imperative mood (e.g. `Add .gitignore`).
