@@ -1,6 +1,6 @@
 # ERD
 
-The schema as Flyway builds it (`src/main/resources/db/migration`, V1–V5). Planning notes live in Notion;
+The schema as Flyway builds it (`src/main/resources/db/migration`, V1–V6). Planning notes live in Notion;
 this file follows the code, so update it with every migration.
 
 ```mermaid
@@ -10,6 +10,7 @@ erDiagram
   departments |o--o{ departments : "상위 부서 (parent_id)"
   projects ||--o{ project_assignments : "배정"
   users ||--o{ project_assignments : "배정"
+  users |o--o{ projects : "만든 사람 (created_by)"
   users ||--o{ attendance_records : "하루 1행"
   attendance_records ||--o{ attendance_corrections : "정정 요청"
   users ||--o{ attendance_corrections : "요청자 / 처리자"
@@ -40,6 +41,7 @@ erDiagram
     date start_date
     date end_date "null = 미정"
     varchar description
+    bigint created_by FK "만든 사람 (팀장은 자기 것만 수정)"
     timestamp created_at
   }
   project_assignments {

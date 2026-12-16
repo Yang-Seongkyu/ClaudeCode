@@ -58,8 +58,12 @@ public class ProjectService {
         requireUnusedName(name);
         requirePeriod(request.startDate(), request.endDate(), "프로젝트");
         ProjectStatus status = request.status() == null ? ProjectStatus.PLANNED : request.status();
+        if (request.createdBy() != null && !users.existsById(request.createdBy())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "직원 " + request.createdBy() + "을(를) 찾을 수 없습니다.");
+        }
         return projects.save(new Project(name, request.type(), status, request.startDate(), request.endDate(),
-                blankToNull(request.description())));
+                blankToNull(request.description()), request.createdBy()));
     }
 
     public Project update(Long id, ProjectUpdateRequest request) {

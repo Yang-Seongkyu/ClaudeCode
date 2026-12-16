@@ -96,6 +96,17 @@ class ProjectControllerTest {
     }
 
     @Test
+    void remembersCreatorAndForgetsDeletedOne() throws Exception {
+        send("POST", "/projects", "{\"name\": \"ERP\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"createdBy\": " + naira + "}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.createdBy").value(naira));
+        send("POST", "/projects", "{\"name\": \"MES\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"createdBy\": 999999}")
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/users/" + naira)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/projects")).andExpect(jsonPath("$[0].createdBy").doesNotExist());
+    }
+
+    @Test
     void rejectsBadProjects() throws Exception {
         send("POST", "/projects", "{\"name\": \"A\", \"type\": \"XX\", \"startDate\": \"2027-01-01\"}")
                 .andExpect(status().isBadRequest());
