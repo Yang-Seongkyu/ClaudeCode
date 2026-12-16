@@ -12,6 +12,10 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     boolean existsByCustomerId(Long customerId);
 
+    /** Highest 프로젝트 번호 with the given prefix such as "2027-SM-", or null. */
+    @Query("SELECT MAX(p.code) FROM Project p WHERE p.code LIKE CONCAT(:prefix, '%')")
+    String maxCodeWithPrefix(@Param("prefix") String prefix);
+
     List<Project> findByCustomerId(Long customerId);
 
     /** Forgets a deleted user as creator; those projects become admin-only to edit. */

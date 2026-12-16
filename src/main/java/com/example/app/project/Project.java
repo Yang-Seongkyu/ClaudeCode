@@ -20,6 +20,10 @@ public class Project {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** 프로젝트 번호 such as 2027-SM-001 (start year, type, sequence); set at creation, never changed. */
+    @Column(nullable = false, unique = true, updatable = false, length = 20)
+    private String code;
+
     @Column(nullable = false, unique = true, length = 100)
     private String name;
 
@@ -56,8 +60,9 @@ public class Project {
         // Required by JPA
     }
 
-    public Project(String name, ProjectType type, ProjectStatus status, LocalDate startDate, LocalDate endDate,
+    public Project(String code, String name, ProjectType type, ProjectStatus status, LocalDate startDate, LocalDate endDate,
             String description, Long createdBy, Long customerId) {
+        this.code = code;
         this.name = name;
         this.customerId = customerId;
         this.createdBy = createdBy;
@@ -70,6 +75,7 @@ public class Project {
     }
 
     public Long getId() { return id; }
+    public String getCode() { return code; }
     public String getName() { return name; }
     public ProjectType getType() { return type; }
     public ProjectStatus getStatus() { return status; }

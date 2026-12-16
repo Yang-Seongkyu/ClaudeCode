@@ -149,13 +149,13 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.amount").value(120000000))
                 .andExpect(jsonPath("$.warnings", hasSize(0)));
         contract(p, """
-                {"name": "2028 유지보수", "kind": "RENEWAL", "startDate": "2028-01-01", "endDate": "2028-12-31"}""")
+                {"name": "하자보수", "kind": "WARRANTY", "startDate": "2028-01-01", "endDate": "2028-12-31"}""")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("NEGOTIATING"))
                 .andExpect(jsonPath("$.amount").doesNotExist());
 
         mockMvc.perform(get("/projects/" + p + "/contracts")).andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[1].kind").value("RENEWAL"));
+                .andExpect(jsonPath("$[1].kind").value("WARRANTY"));
         mockMvc.perform(get("/contracts?customerId=" + c)).andExpect(jsonPath("$", hasSize(2)));
         mockMvc.perform(get("/contracts?customerId=" + customer("다른 고객"))).andExpect(jsonPath("$", hasSize(0)));
     }
@@ -200,7 +200,7 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.warnings[1]", containsString("본계약")));
         // A contract still being negotiated doesn't warn about overlap.
         contract(p, """
-                {"name": "변경 협의", "kind": "CHANGE", "startDate": "2027-03-01", "endDate": "2027-06-30"}""")
+                {"name": "추가 협의", "startDate": "2027-03-01", "endDate": "2027-06-30"}""")
                 .andExpect(jsonPath("$.warnings", hasSize(0)));
     }
 
@@ -216,9 +216,18 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.signedDate").value("2026-12-30"));
         send("PATCH", "/contracts/" + k, "{\"clearAmount\": true}").andExpect(status().isBadRequest());
         send("PATCH", "/contracts/" + k, "{\"endDate\": \"2026-12-31\"}").andExpect(status().isBadRequest());
-        send("PATCH", "/contracts/" + k, "{\"status\": \"TERMINATED\", \"clearSignedDate\": true, \"memo\": \"\"}")
+        mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("해지")));
+        send("PATCH", "/contracts/" + k, "{\"status\": \"TERMINATED\"}").andExpect(status().isBadRequest());
+        send("PATCH", "/contracts/" + k, "{\"status\": \"TERMINATED\", \"terminatedDate\": \"2026-12-31\"}")
+                .andExpect(status().isBadRequest());
+        send("PATCH", "/contracts/" + k, "{\"status\": \"TERMINATED\", \"terminatedDate\": \"2027-02-28\", \"clearSignedDate\": true, \"memo\": \"\"}")
                 .andExpect(jsonPath("$.signedDate").doesNotExist())
+                .andExpect(jsonPath("$.terminatedDate").value("2027-02-28"))
                 .andExpect(jsonPath("$.memo").doesNotExist());
+        // Back to 협의 중 (오등록 정리): the terminated date goes away and it can be deleted.
+        send("PATCH", "/contracts/" + k, "{\"status\": \"NEGOTIATING\"}")
+                .andExpect(jsonPath("$.terminatedDate").doesNotExist());
 
         mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isNoContent());
         mockMvc.perform(get("/contracts/" + k)).andExpect(status().isNotFound());
@@ -234,7 +243,15 @@ class CustomerControllerTest {
         mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isConflict());
         contract(p, "{\"name\": \"z\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}")
                 .andExpect(status().isConflict());
-        mockMvc.perform(get("/projects/" + p + "/contracts")).andExpect(jsonPath("$", hasSize(1)));
+
+        // 하자보수 can still be added and edited, and any contract can still be terminated.
+        Long w = id(contract(p, "{\"name\": \"하자보수\", \"kind\": \"WARRANTY\", \"startDate\": \"2027-07-01\", \"endDate\": \"2028-06-30\"}")
+                .andExpect(status().isCreated()));
+        send("PATCH", "/contracts/" + w, "{\"status\": \"SIGNED\", \"amount\": 0}").andExpect(status().isOk());
+        send("PATCH", "/contracts/" + k, "{\"status\": \"TERMINATED\", \"terminatedDate\": \"2027-03-31\", \"memo\": \"범위 축소\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.terminatedDate").value("2027-03-31"));
+        mockMvc.perform(get("/projects/" + p + "/contracts")).andExpect(jsonPath("$", hasSize(2)));
     }
 
     @Test
@@ -247,9 +264,14 @@ class CustomerControllerTest {
         send("PATCH", "/projects/" + p, "{\"customerId\": 9999}").andExpect(status().isBadRequest());
 
         Long k = id(contract(p, "{\"name\": \"x\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}"));
-        send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + "}").andExpect(status().isConflict());
+        // Only 협의 중 contracts: the customer may still change, and the contract follows it.
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + "}").andExpect(status().isOk());
+        mockMvc.perform(get("/contracts/" + k)).andExpect(jsonPath("$.customerName").value("C2"));
         send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}").andExpect(status().isConflict());
-        send("PATCH", "/projects/" + p, "{\"customerId\": " + c1 + ", \"name\": \"P2\"}").andExpect(status().isOk());
+        send("PATCH", "/contracts/" + k, "{\"status\": \"SIGNED\", \"amount\": 1}").andExpect(status().isOk());
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c1 + "}").andExpect(status().isConflict());
+        send("PATCH", "/contracts/" + k, "{\"status\": \"NEGOTIATING\"}").andExpect(status().isOk());
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + ", \"name\": \"P2\"}").andExpect(status().isOk());
         mockMvc.perform(delete("/projects/" + p)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("계약")));
 
@@ -257,6 +279,41 @@ class CustomerControllerTest {
         send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.customerId").doesNotExist());
         mockMvc.perform(delete("/projects/" + p)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void latestSignedChangeReplacesTheOriginalAmount() throws Exception {
+        Long p = project("붉은사막 SI", customer("붉은사막물산"), "2026-01-01", "2026-12-31");
+        Long original = id(contract(p, """
+                {"name": "본계약", "status": "SIGNED", "startDate": "2026-01-01", "endDate": "2026-06-30", "amount": 120000000}"""));
+
+        contract(p, "{\"name\": \"변경\", \"kind\": \"CHANGE\", \"startDate\": \"2026-01-01\", \"endDate\": \"2026-07-31\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("원계약")));
+        contract(p, "{\"name\": \"x\", \"parentContractId\": " + original + ", \"startDate\": \"2026-01-01\", \"endDate\": \"2026-07-31\"}")
+                .andExpect(status().isBadRequest());
+
+        Long change1 = id(contract(p, "{\"name\": \"1차 변경\", \"kind\": \"CHANGE\", \"parentContractId\": " + original
+                + ", \"status\": \"SIGNED\", \"amount\": 140000000, \"startDate\": \"2026-01-01\", \"endDate\": \"2026-07-31\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.warnings", hasSize(0)))
+                .andExpect(jsonPath("$.superseded").value(false)));
+        contract(p, "{\"name\": \"변경의 변경\", \"kind\": \"CHANGE\", \"parentContractId\": " + change1
+                + ", \"startDate\": \"2026-01-01\", \"endDate\": \"2026-07-31\"}").andExpect(status().isBadRequest());
+        Long change2 = id(contract(p, "{\"name\": \"2차 변경\", \"kind\": \"CHANGE\", \"parentContractId\": " + original
+                + ", \"status\": \"SIGNED\", \"amount\": 150000000, \"startDate\": \"2026-01-01\", \"endDate\": \"2026-08-31\"}"));
+
+        mockMvc.perform(get("/projects/" + p + "/contracts"))
+                .andExpect(jsonPath("$[0].superseded").value(true))
+                .andExpect(jsonPath("$[1].superseded").value(true))
+                .andExpect(jsonPath("$[2].id").value(change2))
+                .andExpect(jsonPath("$[2].superseded").value(false));
+
+        send("PATCH", "/contracts/" + original, "{\"kind\": \"CHANGE\", \"parentContractId\": " + change2 + "}")
+                .andExpect(status().isBadRequest());
+        send("PATCH", "/contracts/" + original, "{\"status\": \"NEGOTIATING\"}").andExpect(status().isOk());
+        mockMvc.perform(delete("/contracts/" + original)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("변경 계약")));
     }
 
     @Test
@@ -269,6 +326,9 @@ class CustomerControllerTest {
         contract(p, "{\"name\": \"30일째\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-07-01\"}");
         contract(p, "{\"name\": \"31일째\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-07-02\"}");
         contract(p, "{\"name\": \"협의 중\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-10\"}");
+        Long replaced = id(contract(p, "{\"name\": \"바뀐 원계약\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-15\"}"));
+        contract(p, "{\"name\": \"연장 변경\", \"kind\": \"CHANGE\", \"parentContractId\": " + replaced
+                + ", \"status\": \"SIGNED\", \"amount\": 2, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-09-30\"}");
 
         mockMvc.perform(get("/contracts?expiringWithinDays=30"))
                 .andExpect(jsonPath("$", hasSize(2)))

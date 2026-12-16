@@ -98,6 +98,27 @@ class ProjectControllerTest {
     }
 
     @Test
+    void numbersProjectsByStartYearAndType() throws Exception {
+        Long first = project("파이웰 SM 2027", "SM", "2027-01-01", null);
+        project("파이웰 SM 2027 2", "SM", "2027-03-01", null);
+        project("회색갈기 ERP", "SI", "2027-05-01", null);
+        project("파이웰 SM 2028", "SM", "2028-01-01", null);
+        mockMvc.perform(get("/projects"))
+                .andExpect(jsonPath("$[0].code").value("2027-SM-001"))
+                .andExpect(jsonPath("$[1].code").value("2027-SM-002"))
+                .andExpect(jsonPath("$[2].code").value("2027-SI-001"))
+                .andExpect(jsonPath("$[3].code").value("2028-SM-001"));
+
+        // The number never changes, even when the start year or type does; a deleted number isn't reused
+        // unless it was the latest.
+        send("PATCH", "/projects/" + first, "{\"startDate\": \"2026-12-01\", \"type\": \"SI\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("2027-SM-001"));
+        project("파이웰 SM 2027 3", "SM", "2027-09-01", null);
+        mockMvc.perform(get("/projects")).andExpect(jsonPath("$[4].code").value("2027-SM-003"));
+    }
+
+    @Test
     void remembersCreatorAndForgetsDeletedOne() throws Exception {
         send("POST", "/projects", "{\"name\": \"ERP\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"createdBy\": " + naira + "}")
                 .andExpect(status().isCreated())

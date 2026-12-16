@@ -46,6 +46,14 @@ public class Contract {
     /** In won, VAT excluded (공급가액). Null while negotiating. */
     private Long amount;
 
+    /** For a CHANGE contract, the contract it changes; null otherwise. */
+    @Column(name = "parent_contract_id")
+    private Long parentContractId;
+
+    /** The day a TERMINATED contract was ended; null otherwise. */
+    @Column(name = "terminated_date")
+    private LocalDate terminatedDate;
+
     @Column(length = 500)
     private String memo;
 
@@ -84,6 +92,8 @@ public class Contract {
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getEndDate() { return endDate; }
     public Long getAmount() { return amount; }
+    public Long getParentContractId() { return parentContractId; }
+    public LocalDate getTerminatedDate() { return terminatedDate; }
     public String getMemo() { return memo; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 
@@ -94,5 +104,7 @@ public class Contract {
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public void setAmount(Long amount) { this.amount = amount; }
+    public void setParentContractId(Long parentContractId) { this.parentContractId = parentContractId; }
+    public void setTerminatedDate(LocalDate terminatedDate) { this.terminatedDate = terminatedDate; }
     public void setMemo(String memo) { this.memo = memo; }
 }

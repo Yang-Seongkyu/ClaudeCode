@@ -1,6 +1,7 @@
 package com.example.app.project;
 
 import com.example.app.customer.ContractRepository;
+import com.example.app.customer.ContractStatus;
 import com.example.app.customer.CustomerRepository;
 import com.example.app.user.UserRepository;
 import java.time.LocalDate;
@@ -26,7 +27,10 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>A COMPLETED project is read-only (only its status may change); ON_HOLD stays editable.
  *   <li>The type (SI/SM) can't change once the project has assignments.
  *   <li>A total 투입률 over 100% is allowed but returned as a warning.
- *   <li>The customer (고객사) can't change once the project has contracts, and such a project can't be deleted.
+ *   <li>Each project gets a 프로젝트 번호 (start year-type-sequence, e.g. 2027-SM-001) at creation that never changes.
+ *   <li>The customer (고객사) can't change once the project has signed or terminated contracts (negotiating
+ *       ones follow the new customer), can't be cleared while it has any contract, and a project with
+ *       contracts can't be deleted.
  * </ul>
  */
 @Service
@@ -72,7 +76,7 @@ public class ProjectService {
                     HttpStatus.BAD_REQUEST, "직원 " + request.createdBy() + "을(를) 찾을 수 없습니다.");
         }
         requireCustomer(request.customerId());
-        return projects.save(new Project(name, request.type(), status, request.startDate(), request.endDate(),
+        return projects.save(new Project(nextCode(request.type(), request.startDate()), name, request.type(), status, request.startDate(), request.endDate(),
                 blankToNull(request.description()), request.createdBy(), request.customerId()));
     }
 
@@ -91,8 +95,10 @@ public class ProjectService {
         Long customerId = Boolean.TRUE.equals(request.clearCustomer()) ? null
                 : request.customerId() != null ? request.customerId() : project.getCustomerId();
         if (!Objects.equals(customerId, project.getCustomerId())) {
-            if (contracts.existsByProjectId(id)) {
-                throw conflict("계약이 있는 프로젝트는 고객사를 바꿀 수 없습니다.");
+            if (customerId == null ? contracts.existsByProjectId(id)
+                    : contracts.existsByProjectIdAndStatusNot(id, ContractStatus.NEGOTIATING)) {
+                throw conflict(customerId == null ? "계약이 있는 프로젝트는 고객사를 비울 수 없습니다."
+                        : "체결·해지된 계약이 있는 프로젝트는 고객사를 바꿀 수 없습니다.");
             }
             requireCustomer(customerId);
             project.setCustomerId(customerId);
@@ -269,6 +275,14 @@ public class ProjectService {
         if (projects.existsByName(name)) {
             throw conflict("이미 있는 프로젝트 이름입니다: " + name);
         }
+    }
+
+    /** Next 프로젝트 번호: start year, type and a 3-digit sequence, e.g. 2027-SM-001. */
+    private String nextCode(ProjectType type, LocalDate startDate) {
+        String prefix = startDate.getYear() + "-" + type + "-";
+        String max = projects.maxCodeWithPrefix(prefix);
+        int next = max == null ? 1 : Integer.parseInt(max.substring(prefix.length())) + 1;
+        return prefix + String.format("%03d", next);
     }
 
     private void requireCustomer(Long customerId) {

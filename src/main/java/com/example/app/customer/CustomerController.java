@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * PATCH  /customers/{id}               update any field ("" clears an optional one)
  * DELETE /customers/{id}               delete (409 while projects point to it)
  * GET    /projects/{id}/contracts      contracts of a project
- * POST   /projects/{id}/contracts      add {"name", "kind": "INITIAL"|"CHANGE"|"RENEWAL",
+ * POST   /projects/{id}/contracts      add {"name", "kind": "INITIAL"|"CHANGE"|"WARRANTY", "parentContractId", "terminatedDate",
  *                                      "status": "NEGOTIATING"|"SIGNED"|"TERMINATED", "signedDate",
  *                                      "startDate", "endDate", "amount", "memo"}
  * GET    /contracts?customerId=&expiringWithinDays=30   all contracts, or one customer's, or signed ones ending soon
@@ -32,7 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
  * DELETE /contracts/{id}               delete
  * </pre>
  *
- * Saved contracts come back with "warnings" (see {@link ContractService}).
+ * A new SM contract term (재계약) is a new project, not another contract of the same project.
+ * Saved contracts come back with "warnings" (see {@link ContractService}); "superseded" marks contracts
+ * whose amount a later signed change replaces. Only NEGOTIATING contracts can be deleted.
  * Errors: 400 invalid input, 404 unknown id, 409 duplicate name, in use, no customer, or completed project.
  */
 @RestController
