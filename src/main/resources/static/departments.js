@@ -40,6 +40,12 @@ function departmentsPage() {
       return u.name + (u.gradeLabel ? ' ' + u.gradeLabel : '');
     },
 
+    // Members of this department only (not of its sub-departments), the 팀장 first.
+    membersOf(d) {
+      const members = this.users.filter(u => u.departmentId === d.id);
+      return members.filter(u => u.id === d.leaderId).concat(members.filter(u => u.id !== d.leaderId));
+    },
+
     metaOf(d) {
       const members = this.users.filter(u => u.departmentId === d.id).length;
       const parent = this.departments.find(p => p.id === d.parentId);

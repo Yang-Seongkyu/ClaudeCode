@@ -20,6 +20,8 @@
   let users = [];
   let grades = []; // [{code, label, rank}] from GET /users/grades, lowest first
   let editingId = null;
+  let assignments = []; // all project assignments, for the PM badges
+  let projects = [];    // all projects, for the PM badges
 
   // Same as App.api, but with messages that fit this page for 404 and 409 without a server detail.
   async function api(method, url, body) {
@@ -34,6 +36,31 @@
 
   function departments() {
     return App.departments();
+  }
+
+  // Today in Asia/Seoul, as "2027-01-05" (the server's work clock uses the same zone).
+  function seoulToday() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+  }
+
+  // Projects a user is the current PM of, as in the 투입 현황 dashboard: a PM assignment that has not
+  // ended yet, on a project that is planned or in progress.
+  function currentPmProjects(userId) {
+    const today = seoulToday();
+    const ids = new Set(assignments
+      .filter(a => a.userId === userId && a.role === 'PM' && !(a.endDate && a.endDate < today))
+      .map(a => a.projectId));
+    return projects.filter(p => ids.has(p.id) && (p.status === 'PLANNED' || p.status === 'IN_PROGRESS'));
+  }
+
+  // Assignments and projects for the PM badges. Without them the list still works, just without PM badges.
+  async function loadRoles() {
+    try {
+      [assignments, projects] = await Promise.all([api('GET', '/assignments'), api('GET', '/projects')]);
+    } catch (e) {
+      assignments = [];
+      projects = [];
+    }
   }
 
   function departmentName(id) {
@@ -114,11 +141,27 @@
       name.append(' ', admin);
     }
 
+    // 팀장: "팀장" for their own department, "<부서> 팀장" for another one.
+    departments().filter(d => d.leaderId === user.id).forEach(d => {
+      const leader = document.createElement('span');
+      leader.className = 'badge badge-leader';
+      leader.textContent = (d.id === user.departmentId ? '' : d.name + ' ') + '팀장';
+      leader.title = d.name + ' 팀장';
+      name.append(' ', leader);
+    });
+
+    const pmOf = currentPmProjects(user.id);
+    if (pmOf.length) {
+      const pm = document.createElement('span');
+      pm.className = 'badge badge-pm';
+      pm.textContent = pmOf.length > 1 ? 'PM ' + pmOf.length : 'PM';
+      pm.title = 'PM: ' + pmOf.map(p => p.name).join(', ');
+      name.append(' ', pm);
+    }
+
     const dept = document.createElement('span');
     dept.className = 'user-dept';
-    const deptName = departmentName(user.departmentId);
-    const leads = departments().filter(d => d.leaderId === user.id).map(d => d.name + ' 팀장');
-    dept.textContent = [deptName, ...leads].filter(Boolean).join(' · ');
+    dept.textContent = departmentName(user.departmentId);
     dept.hidden = !dept.textContent;
 
     const job = document.createElement('span');
@@ -366,5 +409,5 @@
   });
 
   // Grades first, so an editor opened right after loading already has its choices.
-  loadGrades().then(() => App.ready).then(load);
+  loadGrades().then(() => Promise.all([App.ready, loadRoles()])).then(load);
 })();
