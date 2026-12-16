@@ -23,7 +23,9 @@ function projectsPage() {
   ];
 
   function emptyProjectForm() {
-    return { name: '', type: 'SI', status: 'PLANNED', startDate: '', endDate: '', description: '', customerId: 0 };
+    // customerId -1 = 사내 프로젝트 (no customer, 0원 contract made by the server).
+    return { name: '', type: 'SI', status: 'PLANNED', startDate: '', endDate: '', description: '', customerId: 0,
+      contractName: '', contractStatus: 'NEGOTIATING', contractSignedDate: '', contractAmount: '' };
   }
 
   const KINDS = [
@@ -199,13 +201,17 @@ function projectsPage() {
       return amount === null || amount === undefined ? '미정' : amount.toLocaleString('ko-KR') + '원';
     },
 
-    // "계약 없음" for a running project with no signed contract covering today; "곧 만료" when the one(s)
-    // covering today all end within 30 days.
+    // "계약 미입력" for a customer project with no contract at all (made before every project needed one);
+    // "체결 계약 없음" for a running project with no signed contract covering today; "곧 만료" when the
+    // one(s) covering today all end within 30 days.
     contractAlert(project) {
+      if (!project.internal && project.status !== 'COMPLETED' && this.contractsOf(project.id).length === 0) {
+        return '계약 미입력';
+      }
       if (project.status !== 'IN_PROGRESS') return '';
       const t = today();
       const covering = this.currentContracts(project.id).filter(c => c.startDate <= t && c.endDate >= t);
-      if (covering.length === 0) return '계약 없음';
+      if (covering.length === 0) return '체결 계약 없음';
       const lastEnd = covering.map(c => c.endDate).sort().pop();
       return lastEnd <= addDays(t, 30) ? '곧 만료' : '';
     },
@@ -311,7 +317,8 @@ function projectsPage() {
     },
 
     // 전체 투입률: the highest total, on any one day of assignment a, of everything that
-    // person is assigned to (all projects). Dates are inclusive; an empty end date is open-ended.
+    // person is assigned to (all projects). Dates are inclusive; every assignment has an end date
+    // since V9, and an empty one is still treated as open-ended for safety.
     // Totals only change on a start date, so checking each start inside a's period is enough.
     loadOf(a) {
       const END = '9999-12-31';
@@ -387,11 +394,22 @@ function projectsPage() {
       const f = this.form;
       if (!f.name.trim()) { this.error = '프로젝트 이름을 입력하세요.'; return; }
       if (!f.startDate) { this.error = '시작일을 입력하세요.'; return; }
-      const body = { name: f.name.trim(), type: f.type, status: f.status, startDate: f.startDate };
+      if (!f.endDate) { this.error = '종료일을 입력하세요.'; return; }
+      if (!f.customerId) { this.error = '고객사를 고르세요. 회사 내부 일이면 사내 프로젝트를 고르세요.'; return; }
+      const body = { name: f.name.trim(), type: f.type, status: f.status, startDate: f.startDate, endDate: f.endDate };
       if (this.currentUserId) body.createdBy = this.currentUserId;
-      if (f.endDate) body.endDate = f.endDate;
       if (f.description.trim()) body.description = f.description.trim();
-      if (f.customerId) body.customerId = f.customerId;
+      if (f.customerId === -1) {
+        body.internal = true;
+      } else {
+        const amount = String(f.contractAmount).trim();
+        if (f.contractStatus === 'SIGNED' && !amount) { this.error = '체결된 계약은 금액을 입력하세요.'; return; }
+        body.customerId = f.customerId;
+        body.contract = { status: f.contractStatus };
+        if (f.contractName.trim()) body.contract.name = f.contractName.trim();
+        if (f.contractSignedDate) body.contract.signedDate = f.contractSignedDate;
+        if (amount) body.contract.amount = Number(amount);
+      }
       let created = null;
       const ok = await this.run(async () => { created = await App.api('POST', '/projects', body); return created; });
       if (ok) {
@@ -409,10 +427,8 @@ function projectsPage() {
         if (e.name.trim() !== p.name) changes.name = e.name.trim();
         if (e.type !== p.type) changes.type = e.type;
         if (e.startDate !== p.startDate) changes.startDate = e.startDate;
-        if ((e.endDate || '') !== (p.endDate || '')) {
-          if (e.endDate) changes.endDate = e.endDate;
-          else changes.clearEndDate = true;
-        }
+        if (!e.endDate) { this.error = '프로젝트 종료일은 비울 수 없어요.'; return; }
+        if (e.endDate !== p.endDate) changes.endDate = e.endDate;
         if (e.description.trim() !== (p.description || '')) changes.description = e.description.trim();
         if (e.customerId !== (p.customerId || 0)) {
           if (e.customerId) changes.customerId = e.customerId;
@@ -424,7 +440,7 @@ function projectsPage() {
     },
 
     async deleteProject(p) {
-      if (!window.confirm('"' + p.name + '" 프로젝트를 삭제할까요?')) return;
+      if (!window.confirm('"' + p.name + '" 프로젝트를 삭제할까요? 협의 중인 계약도 함께 지워져요.')) return;
       const ok = await this.run(() => App.api('DELETE', '/projects/' + p.id));
       if (ok) this.selectedId = null;
     },

@@ -1,6 +1,10 @@
 package com.example.app.project;
 
+import com.example.app.customer.Contract;
+import com.example.app.customer.ContractKind;
 import com.example.app.customer.ContractRepository;
+import com.example.app.customer.ContractRequest;
+import com.example.app.customer.ContractService;
 import com.example.app.customer.ContractStatus;
 import com.example.app.customer.CustomerRepository;
 import com.example.app.user.UserRepository;
@@ -19,7 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Business logic for projects (프로젝트) and assignments (배정). Every save re-checks the rules:
  *
  * <ul>
- *   <li>Dates are inclusive at both ends; a null end date means open-ended. Start must not be after end.
+ *   <li>Dates are inclusive at both ends. Every project has an end date; an assignment without one ends with
+ *       its project. Start must not be after end.
  *   <li>An assignment must lie within its project's period.
  *   <li>Only SI assignments can be on-site (상주). An on-site SI assignment can't overlap any other
  *       assignment of the same user, SM included.
@@ -27,6 +32,10 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>A COMPLETED project is read-only (only its status may change); ON_HOLD stays editable.
  *   <li>The type (SI/SM) can't change once the project has assignments.
  *   <li>A total 투입률 over 100% is allowed but returned as a warning.
+ *   <li>Every project is created with its first contract. A 사내 (internal) project has no customer and its
+ *       contracts are 0원 (signed by default); any other project needs a customer, which can't be cleared,
+ *       and its first contract may still be 협의 중. Deleting a project deletes its contracts, unless a
+ *       customer project has a signed or terminated one.
  *   <li>Each project gets a 프로젝트 번호 (start year-type-sequence, e.g. 2027-SM-001) at creation that never changes.
  *   <li>The customer (고객사) can't change once the project has signed or terminated contracts (negotiating
  *       ones follow the new customer), can't be cleared while it has any contract, and a project with
@@ -42,9 +51,11 @@ public class ProjectService {
     private final UserRepository users;
     private final CustomerRepository customers;
     private final ContractRepository contracts;
+    private final ContractService contractService;
 
     public ProjectService(ProjectRepository projects, ProjectAssignmentRepository assignments, UserRepository users,
-            CustomerRepository customers, ContractRepository contracts) {
+            CustomerRepository customers, ContractRepository contracts, ContractService contractService) {
+        this.contractService = contractService;
         this.projects = projects;
         this.assignments = assignments;
         this.users = users;
@@ -75,9 +86,38 @@ public class ProjectService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "직원 " + request.createdBy() + "을(를) 찾을 수 없습니다.");
         }
+        boolean internal = Boolean.TRUE.equals(request.internal());
+        if (internal && request.customerId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사내 프로젝트에는 고객사를 넣지 않습니다.");
+        }
+        if (!internal && request.customerId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "고객사를 골라 주세요. 회사 내부 일이라면 사내 프로젝트로 표시해 주세요.");
+        }
+        if (!internal && request.contract() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "첫 계약을 입력해 주세요. 협의 중이어도 됩니다.");
+        }
         requireCustomer(request.customerId());
-        return projects.save(new Project(nextCode(request.type(), request.startDate()), name, request.type(), status, request.startDate(), request.endDate(),
-                blankToNull(request.description()), request.createdBy(), request.customerId()));
+        // A project created as COMPLETED gets its first contract while still open, then is completed.
+        ProjectStatus initial = status == ProjectStatus.COMPLETED ? ProjectStatus.PLANNED : status;
+        Project project = projects.save(new Project(nextCode(request.type(), request.startDate()), name,
+                request.type(), initial, request.startDate(), request.endDate(), blankToNull(request.description()),
+                request.createdBy(), request.customerId(), internal));
+        FirstContract c = request.contract() != null ? request.contract()
+                : new FirstContract(name + " (사내)", ContractStatus.SIGNED, null, null, null, 0L, "사내 프로젝트");
+        if (c.status() == ContractStatus.TERMINATED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "첫 계약은 협의 중이나 체결로 넣어 주세요.");
+        }
+        ContractStatus contractStatus = c.status() != null ? c.status()
+                : internal ? ContractStatus.SIGNED : ContractStatus.NEGOTIATING;
+        Long amount = internal && c.amount() == null ? Long.valueOf(0) : c.amount();
+        contractService.create(project.getId(), new ContractRequest(
+                c.name() != null ? c.name() : name, ContractKind.INITIAL, contractStatus, c.signedDate(),
+                c.startDate() != null ? c.startDate() : project.getStartDate(),
+                c.endDate() != null ? c.endDate() : project.getEndDate(),
+                amount, c.memo(), null, null, null, null));
+        project.setStatus(status);
+        return project;
     }
 
     public Project update(Long id, ProjectUpdateRequest request) {
@@ -95,6 +135,12 @@ public class ProjectService {
         Long customerId = Boolean.TRUE.equals(request.clearCustomer()) ? null
                 : request.customerId() != null ? request.customerId() : project.getCustomerId();
         if (!Objects.equals(customerId, project.getCustomerId())) {
+            if (project.isInternal()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사내 프로젝트에는 고객사를 넣지 않습니다.");
+            }
+            if (customerId == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "사내가 아닌 프로젝트는 고객사를 비울 수 없습니다.");
+            }
             if (customerId == null ? contracts.existsByProjectId(id)
                     : contracts.existsByProjectIdAndStatusNot(id, ContractStatus.NEGOTIATING)) {
                 throw conflict(customerId == null ? "계약이 있는 프로젝트는 고객사를 비울 수 없습니다."
@@ -110,8 +156,10 @@ public class ProjectService {
             project.setType(request.type());
         }
         LocalDate start = request.startDate() != null ? request.startDate() : project.getStartDate();
-        LocalDate end = Boolean.TRUE.equals(request.clearEndDate()) ? null
-                : request.endDate() != null ? request.endDate() : project.getEndDate();
+        if (Boolean.TRUE.equals(request.clearEndDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "프로젝트 종료일은 비울 수 없습니다.");
+        }
+        LocalDate end = request.endDate() != null ? request.endDate() : project.getEndDate();
         requirePeriod(start, end, "프로젝트");
         for (ProjectAssignment a : assignments.findByProjectIdOrderByStartDateAscIdAsc(id)) {
             if (!within(a.getStartDate(), a.getEndDate(), start, end)) {
@@ -130,9 +178,15 @@ public class ProjectService {
         if (assignments.existsByProjectId(id)) {
             throw conflict("배정이 있는 프로젝트는 삭제할 수 없습니다. 먼저 배정을 지워 주세요.");
         }
-        if (contracts.existsByProjectId(id)) {
-            throw conflict("계약이 있는 프로젝트는 삭제할 수 없습니다. 먼저 계약을 지워 주세요.");
+        // Its contracts go with it while they are only 협의 중 (or a 사내 project's 0원 ones); a customer
+        // project with a signed or terminated contract stays.
+        if (!project.isInternal() && contracts.existsByProjectIdAndStatusNot(id, ContractStatus.NEGOTIATING)) {
+            throw conflict("체결·해지된 계약이 있는 프로젝트는 삭제할 수 없습니다.");
         }
+        List<Contract> own = contracts.findByProjectIdOrderByStartDateAscIdAsc(id);
+        contracts.deleteAll(own.stream().filter(c -> c.getParentContractId() != null).toList());
+        contracts.deleteAll(own.stream().filter(c -> c.getParentContractId() == null).toList());
+        contracts.flush();
         projects.delete(project);
     }
 
@@ -158,9 +212,10 @@ public class ProjectService {
         }
         AssignmentRole role = request.role() == null ? AssignmentRole.MEMBER : request.role();
         boolean onSite = Boolean.TRUE.equals(request.onSite());
-        checkAssignment(project, null, request.userId(), role, onSite, request.startDate(), request.endDate());
+        LocalDate end = request.endDate() != null ? request.endDate() : project.getEndDate();
+        checkAssignment(project, null, request.userId(), role, onSite, request.startDate(), end);
         ProjectAssignment saved = assignments.save(new ProjectAssignment(projectId, request.userId(), role, onSite,
-                request.allocation(), request.startDate(), request.endDate()));
+                request.allocation(), request.startDate(), end));
         return AssignmentResponse.of(saved, overloadWarnings(saved));
     }
 
@@ -170,7 +225,7 @@ public class ProjectService {
         AssignmentRole role = request.role() != null ? request.role() : a.getRole();
         boolean onSite = request.onSite() != null ? request.onSite() : a.isOnSite();
         LocalDate start = request.startDate() != null ? request.startDate() : a.getStartDate();
-        LocalDate end = Boolean.TRUE.equals(request.clearEndDate()) ? null
+        LocalDate end = Boolean.TRUE.equals(request.clearEndDate()) ? project.getEndDate()
                 : request.endDate() != null ? request.endDate() : a.getEndDate();
         checkAssignment(project, id, a.getUserId(), role, onSite, start, end);
         a.setRole(role);
@@ -303,7 +358,7 @@ public class ProjectService {
         }
     }
 
-    /** True when [start, end] lies inside [outerStart, outerEnd]; null ends are open-ended. */
+    /** True when [start, end] lies inside [outerStart, outerEnd]. */
     private static boolean within(LocalDate start, LocalDate end, LocalDate outerStart, LocalDate outerEnd) {
         if (start.isBefore(outerStart)) return false;
         if (outerEnd == null) return true;

@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
 
-/** Request body for changing an assignment. Fields left out stay unchanged; clearEndDate true makes it open-ended. */
+/** Request body for changing an assignment. Fields left out stay unchanged; clearEndDate true sets it to the project's end date. */
 public record AssignmentUpdateRequest(
         AssignmentRole role,
 

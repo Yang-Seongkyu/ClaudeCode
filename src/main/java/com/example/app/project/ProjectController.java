@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * GET    /projects                      list all
  * POST   /projects                      create {"name", "type": "SI"|"SM", "status", "startDate", "endDate", "description"}
  * GET    /projects/{id}                 get one
- * PATCH  /projects/{id}                 update any field; "clearEndDate": true removes the end date
+ * PATCH  /projects/{id}                 update any field (the end date is required and can't be cleared)
  * DELETE /projects/{id}                 delete (409 while it has assignments)
  * GET    /projects/{id}/assignments     assignments of a project
  * POST   /projects/{id}/assignments     assign {"userId", "role": "PM"|"MEMBER", "onSite", "allocation", "startDate", "endDate"}

@@ -362,3 +362,7 @@ button.cell-mark:disabled { cursor: default; filter: none; }
 .plain-list { margin: 8px 0 0; padding-left: 18px; font-size: 0.9rem; }
 .panel h2 { margin-top: 0; }
 .contract-table th, .contract-table td:not(.wide):not([colspan]) { white-space: nowrap; }
+
+/* 새 프로젝트의 첫 계약 입력 */
+.first-contract { border: 1px solid var(--border, #d0d7de); border-radius: 6px; padding: 8px 12px 4px; margin: 0; display: grid; gap: 8px; }
+.first-contract legend { font-weight: 600; padding: 0 4px; }

@@ -31,7 +31,8 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>A CHANGE contract points to a non-CHANGE contract of the same project and holds the total after the
  *       change: the latest signed change (highest id) replaces its parent's amount, and the others are
  *       "superseded" so totals leave them out. Other kinds have no parent.
- *   <li>Only NEGOTIATING contracts that no change points to can be deleted; signed ones are terminated.
+ *   <li>Only NEGOTIATING contracts that no change points to can be deleted; signed ones are terminated. A
+ *       project's last contract can't be deleted. A 사내 (internal) project has no customer and only 0원 contracts.
  *   <li>On a COMPLETED project only 하자보수 (WARRANTY) contracts can be added or edited, and any contract
  *       can still be terminated.
  *   <li>A period outside the project period, or a signed contract overlapping another current signed
@@ -106,7 +107,7 @@ public class ContractService {
         if (project.getStatus() == ProjectStatus.COMPLETED && kind != ContractKind.WARRANTY) {
             throw conflict("완료된 프로젝트에는 하자보수 계약만 추가할 수 있습니다.");
         }
-        if (project.getCustomerId() == null) {
+        if (!project.isInternal() && project.getCustomerId() == null) {
             throw conflict("고객사가 정해진 프로젝트에만 계약을 추가할 수 있습니다. 먼저 프로젝트의 고객사를 골라 주세요.");
         }
         if (request.name() == null) throw badRequest("계약명을 입력해 주세요.");
@@ -116,6 +117,7 @@ public class ContractService {
         Long amount = Boolean.TRUE.equals(request.clearAmount()) ? null : request.amount();
         LocalDate terminated = status == ContractStatus.TERMINATED ? request.terminatedDate() : null;
         check(status, amount, request.startDate(), request.endDate(), terminated);
+        requireZeroIfInternal(project, amount);
         Long parentId = checkParent(projectId, null, kind, request.parentContractId());
         Contract saved = contracts.save(new Contract(projectId, request.name().trim(), kind, status,
                 Boolean.TRUE.equals(request.clearSignedDate()) ? null : request.signedDate(),
@@ -142,6 +144,7 @@ public class ContractService {
         LocalDate terminated = status != ContractStatus.TERMINATED ? null
                 : request.terminatedDate() != null ? request.terminatedDate() : c.getTerminatedDate();
         check(status, amount, start, end, terminated);
+        requireZeroIfInternal(project, amount);
         Long parentId = checkParent(c.getProjectId(), id, kind,
                 request.parentContractId() != null ? request.parentContractId()
                         : kind == ContractKind.CHANGE ? c.getParentContractId() : null);
@@ -174,6 +177,9 @@ public class ContractService {
         if (contracts.existsByParentContractId(id)) {
             throw conflict("변경 계약이 연결된 계약은 삭제할 수 없습니다. 먼저 변경 계약을 지워 주세요.");
         }
+        if (contracts.findByProjectIdOrderByStartDateAscIdAsc(project.getId()).size() == 1) {
+            throw conflict("프로젝트의 마지막 계약은 삭제할 수 없습니다. 고쳐서 쓰거나 다른 계약을 먼저 넣어 주세요.");
+        }
         contracts.delete(c);
     }
 
@@ -188,6 +194,12 @@ public class ContractService {
         if (status == ContractStatus.TERMINATED) {
             if (terminated == null) throw badRequest("해지한 계약은 해지일을 입력해 주세요.");
             if (terminated.isBefore(start)) throw badRequest("해지일이 계약 시작일보다 빠릅니다.");
+        }
+    }
+
+    private static void requireZeroIfInternal(Project project, Long amount) {
+        if (project.isInternal() && amount != null && amount != 0) {
+            throw badRequest("사내 프로젝트의 계약은 0원입니다.");
         }
     }
 

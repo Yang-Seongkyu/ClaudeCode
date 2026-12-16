@@ -21,6 +21,7 @@ import com.example.app.department.DepartmentUpdateRequest;
 import com.example.app.project.AssignmentRequest;
 import com.example.app.project.AssignmentResponse;
 import com.example.app.project.AssignmentRole;
+import com.example.app.project.FirstContract;
 import com.example.app.project.Project;
 import com.example.app.project.ProjectRequest;
 import com.example.app.project.ProjectService;
@@ -50,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Fills an empty database with sample data for 회색갈기SW: 15 employees in 3 departments, 4 customers,
- * 5 projects (each with its automatic 프로젝트 번호) with 15 assignments and 7 contracts, and attendance from the first day of last month up to yesterday
+ * 6 projects (each with its automatic 프로젝트 번호; one 사내) with 15 assignments and 8 contracts, and attendance from the first day of last month up to yesterday
  * (so last month's board has no empty 결근 days). Dates are counted back from today, so the
  * data always looks current.
  *
@@ -209,21 +210,42 @@ public class DemoDataSeeder implements ApplicationRunner {
      */
     private void seedProjects(Map<String, Long> u, Map<String, Long> c) {
         LocalDate month = clock.today().withDayOfMonth(1);
+        LocalDate today = clock.today();
+        LocalDate logisticsStart = month.minusMonths(3);
+        LocalDate logisticsEnd = month.plusMonths(5).minusDays(1);
         Project logistics = projectService.create(new ProjectRequest("물류센터 통합관제 구축", ProjectType.SI,
-                ProjectStatus.IN_PROGRESS, month.minusMonths(3), month.plusMonths(5).minusDays(1),
-                "고객사 물류센터에 상주하며 통합관제 시스템을 새로 만든다.", u.get("웅카"), c.get("붉은사막물산")));
+                ProjectStatus.IN_PROGRESS, logisticsStart, logisticsEnd,
+                "고객사 물류센터에 상주하며 통합관제 시스템을 새로 만든다.", u.get("웅카"), c.get("붉은사막물산"), false,
+                new FirstContract("통합관제 구축 본계약", ContractStatus.SIGNED, logisticsStart.minusDays(10), null,
+                        logisticsEnd.minusMonths(1), 480_000_000L, null)));
         Project groupware = projectService.create(new ProjectRequest("그룹웨어 모바일 전환", ProjectType.SI,
                 ProjectStatus.IN_PROGRESS, month.minusMonths(1), month.plusMonths(4).minusDays(1),
-                "사내에서 원격으로 그룹웨어를 모바일 앱으로 옮긴다.", u.get("데미안"), c.get("회색다리공공기관")));
+                "고객사 그룹웨어를 원격으로 모바일 앱으로 옮긴다.", u.get("데미안"), c.get("회색다리공공기관"), false,
+                new FirstContract("모바일 전환 구축", ContractStatus.NEGOTIATING, null, null, null, null,
+                        "견적 조율 중, 착수는 먼저 함")));
+        LocalDate shopStart = month.minusMonths(12);
         Project shop = projectService.create(new ProjectRequest("온라인 쇼핑몰 운영", ProjectType.SM,
-                ProjectStatus.IN_PROGRESS, month.minusMonths(12), null,
-                "쇼핑몰 장애 대응과 소규모 개선. 종료일 없이 계속한다.", u.get("웅카"), c.get("푸른언덕유통")));
+                ProjectStatus.IN_PROGRESS, shopStart, today.plusDays(20),
+                "쇼핑몰 장애 대응과 소규모 개선. 계약이 끝나면 다음 기간은 새 SM 프로젝트로 재계약한다.", u.get("웅카"),
+                c.get("푸른언덕유통"), false,
+                new FirstContract("쇼핑몰 운영 " + shopStart.getYear() + "~" + today.plusDays(20).getYear(),
+                        ContractStatus.SIGNED, shopStart.minusDays(5), null, null, 60_000_000L,
+                        "만료 후 재계약은 새 SM 프로젝트로")));
+        LocalDate erpStart = month.minusMonths(6);
         Project erp = projectService.create(new ProjectRequest("ERP 유지보수", ProjectType.SM,
-                ProjectStatus.IN_PROGRESS, month.minusMonths(6), month.plusMonths(6).minusDays(1),
-                "회계·인사 모듈 유지보수.", u.get("클리프"), c.get("파이웰 은행")));
+                ProjectStatus.IN_PROGRESS, erpStart, month.plusMonths(6).minusDays(1),
+                "회계·인사 모듈 유지보수.", u.get("클리프"), c.get("파이웰 은행"), false,
+                new FirstContract("ERP 유지보수 연간 계약", ContractStatus.SIGNED, erpStart.minusDays(7), null, null,
+                        36_000_000L, null)));
+        LocalDate posStart = month.minusMonths(11);
         Project pos = projectService.create(new ProjectRequest("매장 POS 구축", ProjectType.SI,
-                ProjectStatus.IN_PROGRESS, month.minusMonths(11), month.minusMonths(3).minusDays(1),
-                "푸른언덕유통 매장 POS 교체. 끝났고 하자보수 중이다.", u.get("데미안"), c.get("푸른언덕유통")));
+                ProjectStatus.IN_PROGRESS, posStart, month.minusMonths(3).minusDays(1),
+                "푸른언덕유통 매장 POS 교체. 끝났고 하자보수 중이다.", u.get("데미안"), c.get("푸른언덕유통"), false,
+                new FirstContract("POS 구축 본계약", ContractStatus.SIGNED, posStart.minusDays(14), null, null,
+                        150_000_000L, null)));
+        projectService.create(new ProjectRequest("사내 근태 시스템 고도화", ProjectType.SI, ProjectStatus.PLANNED,
+                month.plusMonths(1), month.plusMonths(4).minusDays(1), "회색갈기SW 자체 업무. 고객사 없이 0원 계약.",
+                u.get("마리우스"), null, true, null));
 
         assign(logistics, u.get("나이라"), AssignmentRole.PM, true, 100);
         assign(logistics, u.get("엘라이"), AssignmentRole.MEMBER, true, 100);
@@ -247,36 +269,22 @@ public class DemoDataSeeder implements ApplicationRunner {
             log.warn("샘플 데이터: 얀의 투입률 초과 경고가 나오지 않았습니다.");
         }
 
-        seedContracts(logistics, groupware, shop, erp, pos);
+        seedContracts(logistics, pos);
     }
 
     /**
-     * One example of each contract case: a signed 최초 contract replaced by a signed 변경 (logistics), a running
-     * project with only a 협의 중 contract so it shows "계약 없음" (groupware), an SM contract ending within 30 days
-     * so it shows "곧 만료" (shop), a plain signed contract (ERP), and a completed project with 하자보수 (POS).
+     * One example of each contract case (the first contracts come with each project above): a signed 최초
+     * contract replaced by a signed 변경 (logistics), a running project with only a 협의 중 contract so it shows
+     * "체결 계약 없음" (groupware), an SM contract ending within 30 days so it shows "곧 만료" (shop), a plain
+     * signed contract (ERP), a completed project with 하자보수 (POS), and a 사내 project with its 0원 contract.
      * Amounts are in won, VAT excluded.
      */
-    private void seedContracts(Project logistics, Project groupware, Project shop, Project erp, Project pos) {
-        LocalDate today = clock.today();
-        ContractResponse main = contract(logistics, "통합관제 구축 본계약", ContractKind.INITIAL, null,
-                ContractStatus.SIGNED, logistics.getStartDate().minusDays(10), logistics.getStartDate(),
-                logistics.getEndDate().minusMonths(1), 480_000_000L, null);
-        contract(logistics, "1차 변경 (모바일 관제 추가)", ContractKind.CHANGE, main.id(), ContractStatus.SIGNED,
-                today.minusDays(20), logistics.getStartDate(), logistics.getEndDate(), 530_000_000L,
+    private void seedContracts(Project logistics, Project pos) {
+        Long main = contractService.ofProject(logistics.getId()).get(0).id();
+        contract(logistics, "1차 변경 (모바일 관제 추가)", ContractKind.CHANGE, main, ContractStatus.SIGNED,
+                clock.today().minusDays(20), logistics.getStartDate(), logistics.getEndDate(), 530_000_000L,
                 "범위 추가로 기간 1개월 연장, 변경 후 총액");
 
-        contract(groupware, "모바일 전환 구축", ContractKind.INITIAL, null, ContractStatus.NEGOTIATING, null,
-                groupware.getStartDate(), groupware.getEndDate(), null, "견적 조율 중, 착수는 먼저 함");
-
-        contract(shop, "쇼핑몰 운영 " + shop.getStartDate().getYear() + "~" + today.plusDays(20).getYear(),
-                ContractKind.INITIAL, null, ContractStatus.SIGNED, shop.getStartDate().minusDays(5),
-                shop.getStartDate(), today.plusDays(20), 60_000_000L, "만료 후 재계약은 새 SM 프로젝트로");
-
-        contract(erp, "ERP 유지보수 연간 계약", ContractKind.INITIAL, null, ContractStatus.SIGNED,
-                erp.getStartDate().minusDays(7), erp.getStartDate(), erp.getEndDate(), 36_000_000L, null);
-
-        contract(pos, "POS 구축 본계약", ContractKind.INITIAL, null, ContractStatus.SIGNED,
-                pos.getStartDate().minusDays(14), pos.getStartDate(), pos.getEndDate(), 150_000_000L, null);
         projectService.update(pos.getId(), new ProjectUpdateRequest(null, null, ProjectStatus.COMPLETED, null, null,
                 null, null, null, null));
         contract(pos, "POS 하자보수 (1년, 무상)", ContractKind.WARRANTY, null, ContractStatus.SIGNED,

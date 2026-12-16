@@ -52,10 +52,10 @@ class DemoDataSeederTest {
         assertThat(users.count()).isEqualTo(15);
         assertThat(departments.findAll()).hasSize(3).allSatisfy(d -> assertThat(d.getLeaderId()).isNotNull());
         assertThat(users.findAll()).filteredOn(User::isAdmin).extracting(User::getName).containsExactly("클리프");
-        assertThat(projects.count()).isEqualTo(5);
+        assertThat(projects.count()).isEqualTo(6);
         assertThat(projects.findAll()).allSatisfy(p -> assertThat(p.getCode()).matches("\\d{4}-(SI|SM)-\\d{3}"));
         assertThat(customers.count()).isEqualTo(4);
-        assertThat(contracts.count()).isEqualTo(7);
+        assertThat(contracts.count()).isEqualTo(8);
         assertThat(assignments.count()).isEqualTo(15);
 
         assertThat(seeder.seed()).isFalse();
@@ -92,6 +92,11 @@ class DemoDataSeederTest {
         assertThat(byName.get("매장 POS 구축").getStatus().name()).isEqualTo("COMPLETED");
         assertThat(contractService.ofProject(byName.get("매장 POS 구축").getId()))
                 .extracting(c -> c.kind().name()).containsExactly("INITIAL", "WARRANTY");
+        Project internal = byName.get("사내 근태 시스템 고도화");
+        assertThat(internal.isInternal()).isTrue();
+        assertThat(internal.getCustomerId()).isNull();
+        assertThat(contractService.ofProject(internal.getId())).singleElement()
+                .satisfies(c -> assertThat(c.amount()).isZero());
     }
 
     @Test

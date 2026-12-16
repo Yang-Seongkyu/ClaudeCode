@@ -68,9 +68,10 @@ class ProjectControllerTest {
         return mockMvc.perform(builder.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
+    /** Creates a project; a null end means "far enough", since every project needs an end date. */
     private Long project(String name, String type, String start, String end) throws Exception {
         String json = "{\"name\": \"" + name + "\", \"type\": \"" + type + "\", \"startDate\": \"" + start + "\""
-                + (end == null ? "" : ", \"endDate\": \"" + end + "\"") + "}";
+                + ", \"endDate\": \"" + (end == null ? "2029-12-31" : end) + "\", \"internal\": true}";
         String body = send("POST", "/projects", json).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
@@ -88,13 +89,30 @@ class ProjectControllerTest {
 
     @Test
     void createsProjectPlannedByDefault() throws Exception {
-        send("POST", "/projects", "{\"name\": \" 회색갈기 ERP \", \"type\": \"SI\", \"startDate\": \"2027-01-01\"}")
+        send("POST", "/projects", "{\"name\": \" 회색갈기 ERP \", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-12-31\", \"internal\": true}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("회색갈기 ERP"))
                 .andExpect(jsonPath("$.type").value("SI"))
                 .andExpect(jsonPath("$.status").value("PLANNED"))
                 .andExpect(jsonPath("$.statusLabel").value("예정"))
-                .andExpect(jsonPath("$.endDate").doesNotExist());
+                .andExpect(jsonPath("$.endDate").value("2027-12-31"));
+    }
+
+    @Test
+    void endDateIsRequiredAndAssignmentsDefaultToIt() throws Exception {
+        send("POST", "/projects", "{\"name\": \"끝 없는 SM\", \"type\": \"SM\", \"startDate\": \"2027-01-01\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("종료일")));
+        Long p = project("ERP", "SM", "2027-01-01", "2027-12-31");
+        send("PATCH", "/projects/" + p, "{\"clearEndDate\": true}").andExpect(status().isBadRequest());
+
+        Long a = assignmentId(assign(p, yan, "\"allocation\": 50, \"startDate\": \"2027-03-01\"")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.endDate").value("2027-12-31")));
+        send("PATCH", "/assignments/" + a, "{\"endDate\": \"2027-06-30\"}")
+                .andExpect(jsonPath("$.endDate").value("2027-06-30"));
+        send("PATCH", "/assignments/" + a, "{\"clearEndDate\": true}")
+                .andExpect(jsonPath("$.endDate").value("2027-12-31"));
     }
 
     @Test
@@ -120,10 +138,10 @@ class ProjectControllerTest {
 
     @Test
     void remembersCreatorAndForgetsDeletedOne() throws Exception {
-        send("POST", "/projects", "{\"name\": \"ERP\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"createdBy\": " + naira + "}")
+        send("POST", "/projects", "{\"name\": \"ERP\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-12-31\", \"internal\": true, \"createdBy\": " + naira + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.createdBy").value(naira));
-        send("POST", "/projects", "{\"name\": \"MES\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"createdBy\": 999999}")
+        send("POST", "/projects", "{\"name\": \"MES\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-12-31\", \"internal\": true, \"createdBy\": 999999}")
                 .andExpect(status().isBadRequest());
         mockMvc.perform(delete("/users/" + naira)).andExpect(status().isNoContent());
         mockMvc.perform(get("/projects")).andExpect(jsonPath("$[0].createdBy").doesNotExist());
@@ -139,7 +157,7 @@ class ProjectControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("시작일이 종료일보다 늦습니다")));
         project("A", "SI", "2027-01-01", null);
-        send("POST", "/projects", "{\"name\": \"A\", \"type\": \"SM\", \"startDate\": \"2027-01-01\"}")
+        send("POST", "/projects", "{\"name\": \"A\", \"type\": \"SM\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-12-31\", \"internal\": true}")
                 .andExpect(status().isConflict());
     }
 
@@ -163,8 +181,7 @@ class ProjectControllerTest {
                 .andExpect(status().isBadRequest());
         assign(p, yan, "\"allocation\": 50, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-07-01\"")
                 .andExpect(status().isBadRequest());
-        // Open-ended assignment can't sit on a project that ends.
-        assign(p, yan, "\"allocation\": 50, \"startDate\": \"2027-01-01\"")
+        assign(p, yan, "\"allocation\": 50, \"startDate\": \"2026-12-01\"")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("프로젝트 기간")));
         assign(p, yan, "\"allocation\": 50, \"startDate\": \"2027-03-01\", \"endDate\": \"2027-02-01\"")
@@ -275,8 +292,7 @@ class ProjectControllerTest {
         send("PATCH", "/projects/" + p, "{\"endDate\": \"2027-05-31\"}").andExpect(status().isConflict());
         send("PATCH", "/projects/" + p, "{\"startDate\": \"2027-02-01\"}").andExpect(status().isConflict());
         send("PATCH", "/projects/" + p, "{\"endDate\": \"2027-06-30\"}").andExpect(status().isOk());
-        send("PATCH", "/projects/" + p, "{\"clearEndDate\": true}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.endDate").doesNotExist());
+        send("PATCH", "/projects/" + p, "{\"endDate\": \"2027-12-31\"}").andExpect(status().isOk());
     }
 
     @Test
