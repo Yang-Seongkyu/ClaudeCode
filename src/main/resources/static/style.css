@@ -290,6 +290,9 @@ h2 { font-size: 1.1rem; margin: 20px 0 8px; }
 .badge-sm { background: #dcfce7; color: #166534; }
 .badge-status { background: var(--border); color: var(--text); font-weight: 500; }
 .badge-onsite { margin-left: 4px; background: #fee2e2; color: #991b1b; }
+.badge-over { margin-left: 4px; background: #fee2e2; color: #991b1b; }
+.load-cell.over > span:first-child { color: #b91c1c; font-weight: 600; }
+.load-detail { display: block; font-size: 12px; }
 
 .assign-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .assign-table th, .assign-table td { padding: 8px 4px; border-bottom: 1px solid var(--border); text-align: left; }

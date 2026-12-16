@@ -204,13 +204,18 @@
 
               <h2>배정 <span class="muted" x-text="assignmentsOf(p.id).length + '건'"></span></h2>
               <table class="assign-table" x-show="assignmentsOf(p.id).length">
-                <thead><tr><th>직원</th><th>역할</th><th>투입률</th><th>기간</th><th></th></tr></thead>
+                <thead><tr><th>직원</th><th>역할</th><th>투입률</th><th title="이 배정 기간에 다른 프로젝트까지 합친 하루 최대 투입률">전체 투입률</th><th>기간</th><th></th></tr></thead>
                 <tbody>
                   <template x-for="a in assignmentsOf(p.id)" :key="a.id">
                     <tr>
                       <td x-show="editingId !== a.id" x-text="userLabel(a.userId)"></td>
                       <td x-show="editingId !== a.id"><span x-text="a.role === 'PM' ? 'PM' : '팀원'"></span><span class="badge badge-onsite" x-show="a.onSite">상주</span></td>
                       <td x-show="editingId !== a.id" x-text="a.allocation + '%'"></td>
+                      <td x-show="editingId !== a.id" class="load-cell" :class="{ over: loadOf(a).over }" :title="loadOf(a).detail">
+                        <span x-text="loadOf(a).peak + '%'"></span>
+                        <span class="badge badge-over" x-show="loadOf(a).over">초과</span>
+                        <small class="muted load-detail" x-show="loadOf(a).others" x-text="loadOf(a).detail"></small>
+                      </td>
                       <td x-show="editingId !== a.id" x-text="period(a.startDate, a.endDate)"></td>
                       <td x-show="editingId !== a.id" class="row-actions">
                           <template x-if="canEditAssignment(p, a)">
@@ -220,7 +225,7 @@
                             </span>
                           </template>
                         </td>
-                      <td x-show="editingId === a.id" colspan="5">
+                      <td x-show="editingId === a.id" colspan="6">
                           <form class="assign-form" novalidate @submit.prevent="saveAssignment(a)" @keydown.escape.prevent="editingId = null">
                             <strong x-text="userLabel(a.userId)"></strong>
                             <select x-model="aedit.role" aria-label="역할">
