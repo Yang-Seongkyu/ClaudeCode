@@ -35,6 +35,12 @@ class UsersPageTest {
     }
 
     @Test
+    void usersPageHasDepartmentFilter() throws Exception {
+        assertThat(body("/users.html", "text/html")).contains("id=\"department-filter\"", "id=\"filtered-empty\"");
+        assertThat(body("/users.js", "text/javascript")).contains("matchesFilter", "'none'");
+    }
+
+    @Test
     void usersScriptIsServed() throws Exception {
         assertThat(body("/users.js", "text/javascript")).contains("'/users'", "'/users/grades'");
     }

@@ -15,6 +15,9 @@
   const list = document.getElementById('user-list');
   const empty = document.getElementById('empty');
   const count = document.getElementById('count');
+  const listFilter = document.getElementById('list-filter');
+  const departmentFilter = document.getElementById('department-filter');
+  const filteredEmpty = document.getElementById('filtered-empty');
   const errorBox = document.getElementById('error');
 
   let users = [];
@@ -109,11 +112,34 @@
     form.hidden = !canManage;
     readOnlyNotice.hidden = canManage;
     if (!canManage) editingId = null;
-    list.replaceChildren(...users.map(u => (u.id === editingId ? renderEditor(u) : renderItem(u))));
+    const shown = users.filter(u => u.id === editingId || matchesFilter(u));
+    list.replaceChildren(...shown.map(u => (u.id === editingId ? renderEditor(u) : renderItem(u))));
     empty.hidden = users.length > 0;
-    count.hidden = users.length === 0;
-    count.textContent = '총 ' + users.length + '명';
+    listFilter.hidden = users.length === 0;
+    filteredEmpty.hidden = users.length === 0 || shown.length > 0;
+    count.textContent = departmentFilter.value ? shown.length + '명 / 총 ' + users.length + '명' : '총 ' + users.length + '명';
   }
+
+  // List filter: "" = everyone, "none" = no department, otherwise a department id (direct members only).
+  function matchesFilter(user) {
+    const value = departmentFilter.value;
+    if (!value) return true;
+    if (value === 'none') return !user.departmentId;
+    return user.departmentId === Number(value);
+  }
+
+  // Refills the filter's departments, keeping the choice while that department still exists.
+  function fillDepartmentFilter() {
+    const selected = departmentFilter.value;
+    departmentFilter.replaceChildren(
+      new Option('전체', ''),
+      ...departments().map(d => new Option(d.name, String(d.id))),
+      new Option('소속 없음', 'none')
+    );
+    departmentFilter.value = [...departmentFilter.options].some(o => o.value === selected) ? selected : '';
+  }
+
+  departmentFilter.addEventListener('change', render);
 
   function renderItem(user) {
     const li = document.createElement('li');
@@ -373,6 +399,7 @@
   async function load() {
     try {
       users = await api('GET', '/users');
+      fillDepartmentFilter();
       if (editingId !== null && !users.some(u => u.id === editingId)) editingId = null;
       render();
     } catch (e) {
@@ -405,6 +432,7 @@
     const selected = departmentSelect.value;
     fillDepartmentOptions(departmentSelect);
     departmentSelect.value = selected;
+    fillDepartmentFilter();
     render();
   });
 
