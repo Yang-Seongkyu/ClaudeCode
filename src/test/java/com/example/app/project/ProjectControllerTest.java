@@ -48,6 +48,8 @@ class ProjectControllerTest {
 
     @AfterEach
     void clearDatabase() {
+        jdbc.update("DELETE FROM attendance_corrections");
+        jdbc.update("DELETE FROM attendance_records");
         jdbc.update("DELETE FROM project_assignments");
         jdbc.update("DELETE FROM projects");
         jdbc.update("UPDATE departments SET leader_id = NULL");

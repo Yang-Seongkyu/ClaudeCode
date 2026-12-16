@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>근태 현황</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header" data-page="board"></header>
+  <main class="container container-wide" x-data="boardPage()" x-init="init()">
+    <nav class="breadcrumb"><a href="/">← 홈으로</a></nav>
+    <h1>근태 현황</h1>
+
+    <p class="notice" x-show="loaded && !allowed()" x-cloak>근태 현황은 팀장(우리 부서)과 관리자(전체)가 볼 수 있어요. 위에서 "현재 사용자"를 바꿔 보세요.</p>
+    <p id="error" class="error" role="alert" x-show="error" x-text="error" x-cloak></p>
+
+    <section x-show="allowed()" x-cloak>
+      <div class="filter">
+        <span>
+          <label>월 <input type="month" x-model="month" @change="loadBoard()"></label>
+          <label>부서
+            <select x-model.number="departmentId" @change="loadBoard()">
+              <template x-if="isAll()"><option value="0">전체</option></template>
+              <template x-for="d in myDepartments()" :key="d.id"><option :value="d.id" x-text="d.name" :selected="d.id === departmentId"></option></template>
+            </select>
+          </label>
+        </span>
+        <span class="legend">
+          <template x-for="l in legend" :key="l.status">
+            <span><span class="cell-mark" :class="badgeClass(l.status)" x-text="l.mark"></span> <span x-text="l.label"></span></span>
+          </template>
+        </span>
+      </div>
+
+      <div class="board-wrap">
+        <table class="board" x-show="board">
+          <thead>
+            <tr>
+              <th class="sticky">직원</th>
+              <template x-for="h in (board ? board.days : [])" :key="h.date">
+                <th :class="{ off: !h.workday }" :title="h.holidayName || ''" x-text="Number(h.date.slice(8))"></th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in (board ? board.rows : [])" :key="r.userId">
+              <tr>
+                <th class="sticky" x-text="r.name"></th>
+                <template x-for="(c, i) in r.cells" :key="i">
+                  <td :class="{ off: !board.days[i].workday }">
+                    <button type="button" class="cell-mark" :class="badgeClass(c.status)" x-show="c.status || canVacation(i)"
+                            :title="cellTitle(r, c, i)" :disabled="!canVacation(i)" @click="toggleVacation(r, c, i)"
+                            x-text="markOf(c.status)"></button>
+                  </td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" x-show="isAdmin()">관리자는 평일 칸을 눌러 휴가를 지정하거나 풀 수 있어요.</p>
+
+      <h2>정정 요청 대기 <span class="muted" x-text="pending.length + '건'"></span></h2>
+      <ul class="user-list" id="pending-list">
+        <template x-for="c in pending" :key="c.id">
+          <li class="user-item">
+            <div class="user-info">
+              <span class="user-name" x-text="c.requesterName + ' · ' + dateLabel(c.workDate)"></span>
+              <span class="user-meta" x-text="changeText(c)"></span>
+              <span class="user-meta" x-text="'사유: ' + c.reason"></span>
+              <input type="text" class="reject-reason" maxlength="200" placeholder="반려 사유 (선택)" x-model="rejectReasons[c.id]">
+            </div>
+            <div class="user-actions">
+              <button type="button" :disabled="busy || c.requesterId === meId()" @click="decide(c, 'approve')">승인</button>
+              <button type="button" class="delete-btn" :disabled="busy || c.requesterId === meId()" @click="decide(c, 'reject')">반려</button>
+            </div>
+          </li>
+        </template>
+      </ul>
+      <p class="empty" x-show="pending.length === 0">대기 중인 정정 요청이 없어요.</p>
+
+      <template x-if="isAdmin()">
+        <section>
+          <h2>공휴일 <span class="muted" x-text="month.slice(0, 4) + '년'"></span></h2>
+          <form class="assign-form" novalidate @submit.prevent="addHoliday()">
+            <input type="date" x-model="holidayForm.date" aria-label="공휴일 날짜">
+            <input type="text" maxlength="50" placeholder="이름 (예: 삼일절)" x-model="holidayForm.name" aria-label="공휴일 이름">
+            <button type="submit" :disabled="busy">추가</button>
+          </form>
+          <ul class="holiday-list">
+            <template x-for="h in holidays" :key="h.date">
+              <li><span x-text="dateLabel(h.date) + ' ' + h.name"></span>
+                <button type="button" class="delete-btn" @click="deleteHoliday(h)">삭제</button></li>
+            </template>
+          </ul>
+        </section>
+      </template>
+    </section>
+  </main>
+  <script src="common.js"></script>
+  <script src="attendance-common.js"></script>
+  <script src="attendance-board.js"></script>
+  <script defer src="vendor/alpine-3.17.6.min.js"></script>
+</body>
+</html>

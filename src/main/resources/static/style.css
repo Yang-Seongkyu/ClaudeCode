@@ -219,7 +219,7 @@ button:hover { filter: brightness(0.95); }
 
 .app-brand { font-weight: 700; color: var(--text); text-decoration: none; }
 
-.app-menu { display: flex; gap: 4px; flex: 1; }
+.app-menu { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .app-menu a {
   padding: 4px 10px;
   border-radius: 999px;
@@ -304,3 +304,47 @@ h2 { font-size: 1.1rem; margin: 20px 0 8px; }
 .inline { display: inline-flex; align-items: center; gap: 4px; }
 
 .warning-list { list-style: none; margin: 12px 0 0; padding: 8px 12px; background: #fef9c3; color: #854d0e; border-radius: 8px; font-size: 0.9rem; }
+
+/* Attendance pages */
+.punch { text-align: center; padding: 16px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px; }
+.punch-date { margin: 0; color: var(--muted); }
+.punch-clock { margin: 4px 0 12px; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.punch-button { width: 100%; max-width: 320px; padding: 18px; font-size: 1.3rem; font-weight: 700; border-radius: 12px; }
+.punch-button.out { background: #0f766e; }
+.punch-done { font-weight: 600; color: #0f766e; }
+.punch-status { margin: 12px 0 4px; }
+
+.month-table tr.off td { color: var(--muted); background: #f8fafc; }
+.badge-pending { margin-left: 4px; background: #e0e7ff; color: #3730a3; }
+
+
+.filter label { margin-right: 10px; }
+.filter input[type="month"] { padding: 4px 8px; font: inherit; border: 1px solid var(--border); border-radius: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+
+.board-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.board { border-collapse: collapse; font-size: 0.8rem; }
+.board th, .board td { padding: 2px; text-align: center; border-bottom: 1px solid var(--border); min-width: 24px; }
+.board th.sticky { position: sticky; left: 0; background: var(--card); text-align: left; padding: 4px 8px; white-space: nowrap; z-index: 1; }
+.board .off { background: #f1f5f9; color: var(--muted); }
+.cell-mark {
+  display: inline-block; min-width: 22px; padding: 2px 3px; border-radius: 4px;
+  font-size: 0.75rem; font-weight: 600; background: transparent; color: var(--muted); border: none;
+}
+button.cell-mark:disabled { cursor: default; filter: none; }
+.reject-reason { margin-top: 6px; padding: 4px 8px; font: inherit; font-size: 0.85rem; border: 1px solid var(--border); border-radius: 6px; width: 100%; max-width: 280px; }
+.holiday-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.holiday-list li { display: flex; justify-content: space-between; align-items: center; }
+.holiday-list button { padding: 2px 8px; }
+
+/* Status colors last, so they win over .cell-mark */
+.badge-a-normal { background: #dcfce7; color: #166534; }
+.badge-a-late, .badge-a-late-early-leave { background: #fef3c7; color: #92400e; }
+.badge-a-early-leave { background: #ffedd5; color: #9a3412; }
+.badge-a-absent { background: #fee2e2; color: #991b1b; }
+.badge-a-vacation { background: #e0f2fe; color: #075985; }
+.badge-a-working { background: #dbeafe; color: #1e40af; }
+.badge-a-missing-check-out { background: #f3e8ff; color: #6b21a8; }
+.badge-c-requested { background: #e0e7ff; color: #3730a3; }
+.badge-c-approved { background: #dcfce7; color: #166534; }
+.badge-c-rejected { background: #fee2e2; color: #991b1b; }

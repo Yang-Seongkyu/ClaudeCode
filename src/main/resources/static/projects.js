@@ -35,6 +35,7 @@ function projectsPage() {
     warnings: [],
     filter: '',
     perm: { createProject: false, editProject: false },
+    currentUserId: null, // reactive copy of App.currentUser().id
     form: emptyProjectForm(),
     selectedId: null,
     edit: {},
@@ -73,12 +74,13 @@ function projectsPage() {
       const me = App.currentUser();
       const leader = Boolean(me && App.departments().some(d => d.leaderId === me.id));
       const manager = App.canManage() || leader;
+      this.currentUserId = me ? me.id : null;
       this.perm = { createProject: manager, editProject: manager };
       if (this.selectedId !== null) this.resetEdit();
     },
 
     me() {
-      return App.currentUser();
+      return this.users.find(u => u.id === this.currentUserId) || null;
     },
 
     isPmOf(project) {

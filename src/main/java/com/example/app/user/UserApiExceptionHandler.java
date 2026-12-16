@@ -1,5 +1,6 @@
 package com.example.app.user;
 
+import com.example.app.attendance.AttendanceController;
 import com.example.app.department.DepartmentController;
 import com.example.app.project.ProjectController;
 import java.util.LinkedHashMap;
@@ -17,14 +18,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Turns errors from {@link UserController} into JSON problem details with a readable "detail",
- * so the web page can show the server's message. Applies to the user, department and project APIs.
+ * so the web page can show the server's message. Applies to the user, department, project and attendance APIs.
  *
  * <pre>
  * {"status": 409, "title": "Conflict", "detail": "이미 등록된 이메일입니다: a@b.com"}
  * {"status": 400, "title": "Bad Request", "detail": "이름을 입력해 주세요.", "errors": {"name": "이름을 입력해 주세요."}}
  * </pre>
  */
-@RestControllerAdvice(assignableTypes = {UserController.class, DepartmentController.class, ProjectController.class})
+@RestControllerAdvice(assignableTypes = {UserController.class, DepartmentController.class, ProjectController.class,
+        AttendanceController.class})
 public class UserApiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -53,6 +55,11 @@ public class UserApiExceptionHandler {
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST, "'" + e.getName() + "' 값이 올바르지 않습니다.");
+    }
+
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ProblemDetail handleMissingParam(org.springframework.web.bind.MissingServletRequestParameterException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "'" + e.getParameterName() + "' 값이 필요합니다.");
     }
 
     /** Safety net: a unique or foreign key constraint can still fire if two requests race. */
