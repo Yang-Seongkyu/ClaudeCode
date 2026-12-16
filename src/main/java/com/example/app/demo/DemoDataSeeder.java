@@ -1,0 +1,339 @@
+package com.example.app.demo;
+
+import com.example.app.attendance.AttendanceRecord;
+import com.example.app.attendance.AttendanceRecordRepository;
+import com.example.app.attendance.AttendanceRequests;
+import com.example.app.attendance.AttendanceService;
+import com.example.app.attendance.AttendanceStatus;
+import com.example.app.attendance.HolidayRepository;
+import com.example.app.attendance.WorkClock;
+import com.example.app.department.Department;
+import com.example.app.department.DepartmentRequest;
+import com.example.app.department.DepartmentService;
+import com.example.app.department.DepartmentUpdateRequest;
+import com.example.app.project.AssignmentRequest;
+import com.example.app.project.AssignmentResponse;
+import com.example.app.project.AssignmentRole;
+import com.example.app.project.Project;
+import com.example.app.project.ProjectRequest;
+import com.example.app.project.ProjectService;
+import com.example.app.project.ProjectStatus;
+import com.example.app.project.ProjectType;
+import com.example.app.user.JobGrade;
+import com.example.app.user.User;
+import com.example.app.user.UserRepository;
+import com.example.app.user.UserRequest;
+import com.example.app.user.UserService;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Fills an empty database with sample data for 회색갈기SW: 15 employees in 3 departments, 4 projects
+ * with 15 assignments, and attendance from the first day of last month up to yesterday
+ * (so last month's board has no empty 결근 days). Dates are counted back from today, so the
+ * data always looks current.
+ *
+ * <p>Off by default. Turn it on with {@code app.demo-data=true} (for example
+ * {@code ./gradlew bootRun --args='--app.demo-data=true'}, or the env var {@code APP_DEMODATA=true}).
+ * It does nothing when any user already exists, so it never touches real data.
+ *
+ * <p>Departments, users and projects go through the services, so the normal rules check them. Past
+ * attendance is written straight to the table, because check-in and check-out only record the current time.
+ */
+@Component
+@ConditionalOnProperty(name = "app.demo-data", havingValue = "true")
+public class DemoDataSeeder implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
+    static final String EMAIL_DOMAIN = "@greymane-sw.example";
+
+    /** Fixed-date Korean public holidays; lunar ones are left for the admin to add. */
+    private static final Map<LocalDate, String> HOLIDAYS = new LinkedHashMap<>();
+
+    static {
+        HOLIDAYS.put(LocalDate.of(2026, 12, 25), "성탄절");
+        HOLIDAYS.put(LocalDate.of(2027, 1, 1), "신정");
+        HOLIDAYS.put(LocalDate.of(2027, 3, 1), "삼일절");
+        HOLIDAYS.put(LocalDate.of(2027, 5, 5), "어린이날");
+        HOLIDAYS.put(LocalDate.of(2027, 6, 6), "현충일");
+        HOLIDAYS.put(LocalDate.of(2027, 8, 15), "광복절");
+        HOLIDAYS.put(LocalDate.of(2027, 10, 3), "개천절");
+        HOLIDAYS.put(LocalDate.of(2027, 10, 9), "한글날");
+        HOLIDAYS.put(LocalDate.of(2027, 12, 25), "성탄절");
+    }
+
+    private final UserService userService;
+    private final UserRepository users;
+    private final DepartmentService departmentService;
+    private final ProjectService projectService;
+    private final AttendanceService attendanceService;
+    private final AttendanceRecordRepository records;
+    private final HolidayRepository holidays;
+    private final WorkClock clock;
+
+    public DemoDataSeeder(UserService userService, UserRepository users, DepartmentService departmentService,
+            ProjectService projectService, AttendanceService attendanceService, AttendanceRecordRepository records,
+            HolidayRepository holidays, WorkClock clock) {
+        this.userService = userService;
+        this.users = users;
+        this.departmentService = departmentService;
+        this.projectService = projectService;
+        this.attendanceService = attendanceService;
+        this.records = records;
+        this.holidays = holidays;
+        this.clock = clock;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (seed()) {
+            log.info("회색갈기SW 샘플 데이터를 넣었습니다 (app.demo-data=true).");
+        } else {
+            log.info("직원이 이미 있어 샘플 데이터를 넣지 않았습니다.");
+        }
+    }
+
+    /** Seeds everything in one transaction; returns false (and changes nothing) if any user exists. */
+    @Transactional
+    public boolean seed() {
+        if (users.count() > 0) {
+            return false;
+        }
+        Map<String, Long> dept = seedDepartments();
+        Map<String, Long> u = seedUsers(dept);
+        departmentService.update(dept.get("경영지원팀"), new DepartmentUpdateRequest(null, null, u.get("마리우스")));
+        departmentService.update(dept.get("개발1팀"), new DepartmentUpdateRequest(null, null, u.get("웅카")));
+        departmentService.update(dept.get("개발2팀"), new DepartmentUpdateRequest(null, null, u.get("데미안")));
+        seedHolidays();
+        seedProjects(u);
+        seedAttendance(u);
+        return true;
+    }
+
+    private Map<String, Long> seedDepartments() {
+        Map<String, Long> ids = new LinkedHashMap<>();
+        for (String name : List.of("경영지원팀", "개발1팀", "개발2팀")) {
+            Department d = departmentService.create(new DepartmentRequest(name, null, null));
+            ids.put(name, d.getId());
+        }
+        return ids;
+    }
+
+    private record Person(String name, String emailId, JobGrade grade, String dept, String jobTitle,
+            boolean admin) {
+    }
+
+    static final List<String> NAMES = List.of("클리프", "웅카", "데미안", "나이라", "얀", "마리우스", "드웨인",
+            "엘라이", "엔드류", "디에데릭", "마티아스", "칼", "로니", "콘래드", "윈스턴");
+
+    private Map<String, Long> seedUsers(Map<String, Long> dept) {
+        List<Person> people = List.of(
+                new Person("클리프", "kliff", JobGrade.CEO, "경영지원팀", "경영 총괄", true),
+                new Person("웅카", "oongka", JobGrade.GENERAL_MANAGER, "개발1팀", "백엔드 개발", false),
+                new Person("데미안", "damiane", JobGrade.DEPUTY_GENERAL_MANAGER, "개발2팀", "아키텍처", false),
+                new Person("나이라", "naira", JobGrade.MANAGER, "개발1팀", "DB 설계", false),
+                new Person("얀", "yann", JobGrade.ASSISTANT_MANAGER, "개발2팀", "프론트엔드 개발", false),
+                new Person("마리우스", "marius", JobGrade.DEPUTY_GENERAL_MANAGER, "경영지원팀", "인사·총무", false),
+                new Person("드웨인", "dwayne", JobGrade.MANAGER, "개발2팀", "백엔드 개발", false),
+                new Person("엘라이", "eli", JobGrade.ASSISTANT_MANAGER, "개발1팀", "백엔드 개발", false),
+                new Person("엔드류", "andrew", JobGrade.SENIOR_STAFF, "개발1팀", "프론트엔드 개발", false),
+                new Person("디에데릭", "diederik", JobGrade.SENIOR_STAFF, "개발2팀", "백엔드 개발", false),
+                new Person("마티아스", "matthias", JobGrade.STAFF, "개발1팀", "QA", false),
+                new Person("칼", "carl", JobGrade.STAFF, "개발2팀", "QA", false),
+                new Person("로니", "ronnie", JobGrade.STAFF, "개발2팀", "프론트엔드 개발", false),
+                new Person("콘래드", "conrad", JobGrade.ASSISTANT_MANAGER, "개발1팀", "인프라·DevOps", false),
+                new Person("윈스턴", "winston", JobGrade.STAFF, "경영지원팀", "회계", false));
+        Map<String, Long> ids = new LinkedHashMap<>();
+        int n = 1;
+        for (Person p : people) {
+            String phone = String.format("010-%04d-%04d", 1000 + n, 2000 + n * 7);
+            User saved = userService.create(new UserRequest(p.name(), p.emailId() + EMAIL_DOMAIN, phone,
+                    p.grade().name(), p.jobTitle(), dept.get(p.dept()), p.admin()));
+            ids.put(p.name(), saved.getId());
+            n++;
+        }
+        return ids;
+    }
+
+    private void seedHolidays() {
+        HOLIDAYS.forEach((date, name) -> {
+            if (!holidays.existsById(date)) {
+                attendanceService.addHoliday(new AttendanceRequests.NewHoliday(date, name));
+            }
+        });
+    }
+
+    /**
+     * SI 2 (one on-site, one off-site) and SM 2. 얀 is on an SI at 60% and an SM at 50% at the same time,
+     * so the projects page shows the over-100% warning. The on-site SI team (나이라, 엘라이, 마티아스) has
+     * nothing else, so assigning any of them elsewhere shows the on-site block.
+     */
+    private void seedProjects(Map<String, Long> u) {
+        LocalDate month = clock.today().withDayOfMonth(1);
+        Project logistics = projectService.create(new ProjectRequest("물류센터 통합관제 구축", ProjectType.SI,
+                ProjectStatus.IN_PROGRESS, month.minusMonths(3), month.plusMonths(5).minusDays(1),
+                "고객사 물류센터에 상주하며 통합관제 시스템을 새로 만든다.", u.get("웅카")));
+        Project groupware = projectService.create(new ProjectRequest("그룹웨어 모바일 전환", ProjectType.SI,
+                ProjectStatus.IN_PROGRESS, month.minusMonths(1), month.plusMonths(4).minusDays(1),
+                "사내에서 원격으로 그룹웨어를 모바일 앱으로 옮긴다.", u.get("데미안")));
+        Project shop = projectService.create(new ProjectRequest("온라인 쇼핑몰 운영", ProjectType.SM,
+                ProjectStatus.IN_PROGRESS, month.minusMonths(12), null,
+                "쇼핑몰 장애 대응과 소규모 개선. 종료일 없이 계속한다.", u.get("웅카")));
+        Project erp = projectService.create(new ProjectRequest("ERP 유지보수", ProjectType.SM,
+                ProjectStatus.IN_PROGRESS, month.minusMonths(6), month.plusMonths(6).minusDays(1),
+                "회계·인사 모듈 유지보수.", u.get("클리프")));
+
+        assign(logistics, u.get("나이라"), AssignmentRole.PM, true, 100);
+        assign(logistics, u.get("엘라이"), AssignmentRole.MEMBER, true, 100);
+        assign(logistics, u.get("마티아스"), AssignmentRole.MEMBER, true, 100);
+
+        assign(groupware, u.get("데미안"), AssignmentRole.PM, false, 50);
+        assign(groupware, u.get("얀"), AssignmentRole.MEMBER, false, 60);
+        assign(groupware, u.get("디에데릭"), AssignmentRole.MEMBER, false, 100);
+        assign(groupware, u.get("칼"), AssignmentRole.MEMBER, false, 50);
+
+        assign(shop, u.get("웅카"), AssignmentRole.PM, false, 30);
+        assign(shop, u.get("엔드류"), AssignmentRole.MEMBER, false, 50);
+        assign(shop, u.get("콘래드"), AssignmentRole.MEMBER, false, 50);
+        assign(shop, u.get("칼"), AssignmentRole.MEMBER, false, 30);
+
+        assign(erp, u.get("드웨인"), AssignmentRole.PM, false, 50);
+        assign(erp, u.get("로니"), AssignmentRole.MEMBER, false, 50);
+        assign(erp, u.get("콘래드"), AssignmentRole.MEMBER, false, 50);
+        AssignmentResponse over = assign(erp, u.get("얀"), AssignmentRole.MEMBER, false, 50);
+        if (over.warnings() == null || over.warnings().isEmpty()) {
+            log.warn("샘플 데이터: 얀의 투입률 초과 경고가 나오지 않았습니다.");
+        }
+    }
+
+    private AssignmentResponse assign(Project p, Long userId, AssignmentRole role, boolean onSite, int allocation) {
+        return projectService.assign(p.getId(), new AssignmentRequest(userId, role, onSite, allocation,
+                p.getStartDate(), p.getEndDate()));
+    }
+
+    /**
+     * From the first day of last month to yesterday; today is left empty so the 내 근태 button still works. Most days are on time; a few
+     * people get a scripted story so every status shows up on the board.
+     */
+    private void seedAttendance(Map<String, Long> u) {
+        LocalDate today = clock.today();
+        List<LocalDate> workdays = new ArrayList<>();
+        LocalDate saturday = null;
+        for (LocalDate d = today.minusMonths(1).withDayOfMonth(1); d.isBefore(today); d = d.plusDays(1)) {
+            if (isWorkday(d)) {
+                workdays.add(d);
+            } else if (d.getDayOfWeek() == DayOfWeek.SATURDAY) {
+                saturday = d;
+            }
+        }
+        int w = workdays.size();
+        // Days counted back from yesterday's side: last(1) is the latest work day before today.
+        LocalDate absentDay = workdays.get(w - 6);
+        LocalDate[] vacation = {workdays.get(w - 9), workdays.get(w - 8)};
+        LocalDate missingOut = workdays.get(w - 2);
+        LocalDate earlyDay = workdays.get(w - 4);
+        LocalDate fixedDay = workdays.get(w - 12);
+        LocalDate pendingDay = workdays.get(w - 1);
+
+        Random random = new Random(20261216L);
+        for (String name : NAMES) {
+            Long id = u.get(name);
+            for (LocalDate d : workdays) {
+                LocalTime in = LocalTime.of(8, 30 + random.nextInt(30), random.nextInt(60));
+                LocalTime out = LocalTime.of(18, random.nextInt(50), random.nextInt(60));
+                boolean vacationDay = false;
+                switch (name) {
+                    case "엔드류" -> { // late now and then
+                        if (d.equals(workdays.get(w - 3)) || d.equals(workdays.get(w - 7))
+                                || d.equals(workdays.get(w - 15))) {
+                            in = LocalTime.of(9, 5 + random.nextInt(20), random.nextInt(60));
+                        }
+                    }
+                    case "칼" -> {
+                        if (d.equals(absentDay)) {
+                            continue; // no record: 결근
+                        }
+                        if (d.equals(workdays.get(w - 10))) {
+                            in = LocalTime.of(9, 32, 10);
+                        }
+                    }
+                    case "얀" -> vacationDay = d.equals(vacation[0]) || d.equals(vacation[1]);
+                    case "로니" -> {
+                        if (d.equals(earlyDay)) {
+                            out = LocalTime.of(16, 10, 0);
+                        }
+                    }
+                    case "콘래드" -> {
+                        if (d.equals(missingOut)) {
+                            out = null;
+                        }
+                    }
+                    case "엘라이" -> {
+                        if (d.equals(fixedDay)) {
+                            in = LocalTime.of(9, 40, 0); // fixed below through an approved correction
+                        }
+                    }
+                    case "마티아스" -> {
+                        if (d.equals(pendingDay)) {
+                            in = LocalTime.of(9, 17, 30); // a pending correction asks to fix this
+                        }
+                    }
+                    default -> {
+                    }
+                }
+                save(id, d, vacationDay ? null : in, vacationDay ? null : out, vacationDay);
+            }
+        }
+        if (saturday != null) {
+            save(u.get("디에데릭"), saturday, LocalTime.of(10, 0), LocalTime.of(15, 30), false);
+        }
+
+        Long eli = u.get("엘라이");
+        var approved = attendanceService.requestCorrection(new AttendanceRequests.Correction(eli, fixedDay,
+                LocalTime.of(8, 50), null, "고객사 회의 후 사무실 도착이 늦어 버튼을 늦게 눌렀습니다. 08:50 출입 기록 있음."));
+        attendanceService.approve(approved.id(), new AttendanceRequests.Decision(u.get("웅카"), null));
+        attendanceService.requestCorrection(new AttendanceRequests.Correction(u.get("마티아스"), pendingDay,
+                LocalTime.of(8, 55), null, "지하철 지연 증명서 제출. 08:55 출입 기록이 있습니다."));
+    }
+
+    private boolean isWorkday(LocalDate d) {
+        DayOfWeek dow = d.getDayOfWeek();
+        return dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY && !holidays.existsById(d);
+    }
+
+    private void save(Long userId, LocalDate date, LocalTime in, LocalTime out, boolean vacation) {
+        AttendanceRecord r = new AttendanceRecord(userId, date);
+        r.setCheckIn(in);
+        r.setCheckOut(out);
+        r.setVacation(vacation);
+        r.setStatus(statusOf(date, in, out, vacation));
+        records.save(r);
+    }
+
+    /** Same rules as AttendanceService, for past days only; the service judges again on read anyway. */
+    private AttendanceStatus statusOf(LocalDate date, LocalTime in, LocalTime out, boolean vacation) {
+        if (vacation) return AttendanceStatus.VACATION;
+        if (in == null) return AttendanceStatus.ABSENT;
+        if (out == null) return AttendanceStatus.MISSING_CHECK_OUT;
+        if (!isWorkday(date)) return AttendanceStatus.HOLIDAY_WORK;
+        boolean late = in.withSecond(0).isAfter(LocalTime.of(9, 0));
+        boolean early = out.isBefore(LocalTime.of(18, 0));
+        if (late && early) return AttendanceStatus.LATE_EARLY_LEAVE;
+        if (late) return AttendanceStatus.LATE;
+        if (early) return AttendanceStatus.EARLY_LEAVE;
+        return AttendanceStatus.NORMAL;
+    }
+}
