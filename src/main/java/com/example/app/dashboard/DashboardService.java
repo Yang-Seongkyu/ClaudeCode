@@ -225,6 +225,18 @@ public class DashboardService {
         return new MySchedule(userId, u.getName(), d.today, monthCells(d, d.byUser(userId), range));
     }
 
+    /** For the 내 홈 page: assignments ending within days on projects where userId is currently PM. */
+    public List<EndingAssignment> endingInPmProjects(Long userId, int within) {
+        Data d = load();
+        if (d.user(userId) == null) throw badRequest("직원 " + userId + "을(를) 찾을 수 없습니다.");
+        return endingAssignments(d, new Viewer(userId, "PM"), within);
+    }
+
+    /** For the 내 홈 page: planned or in-progress projects where userId is PM on an assignment not ended yet. */
+    public Set<Long> pmProjects(Long userId) {
+        return currentPmProjects(load(), userId);
+    }
+
     // ----- rules -----
 
     private Viewer requireViewer(Data d, Long viewerId) {

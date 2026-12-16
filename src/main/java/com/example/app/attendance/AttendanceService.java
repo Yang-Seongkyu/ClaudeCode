@@ -271,7 +271,7 @@ public class AttendanceService {
             return date.isBefore(today) ? AttendanceStatus.MISSING_CHECK_OUT : AttendanceStatus.WORKING;
         }
         if (!workday) return AttendanceStatus.HOLIDAY_WORK; // weekend or holiday: never 지각·조퇴
-        boolean late = r.getCheckIn().truncatedTo(ChronoUnit.MINUTES).isAfter(START);
+        boolean late = isLate(r.getCheckIn());
         boolean early = r.getCheckOut().isBefore(END);
         if (late && early) return AttendanceStatus.LATE_EARLY_LEAVE;
         if (late) return AttendanceStatus.LATE;
@@ -345,22 +345,82 @@ public class AttendanceService {
     /** See the class comment for who may decide a request. */
     private void requireApprover(AttendanceCorrection c, Long approverId) {
         User approver = requireUser(approverId);
-        User requester = users.findById(c.getRequesterId()).orElse(null);
-        long admins = users.findAll().stream().filter(User::isAdmin).count();
+        String refusal = refusal(c, approver, users.findAll(), departments.findAll());
+        if (refusal != null) throw forbidden(refusal);
+    }
+
+    /** Why approver may not decide c, or null when they may. people and depts are every user and department. */
+    private static String refusal(AttendanceCorrection c, User approver, List<User> people, List<Department> depts) {
+        Long approverId = approver.getId();
+        long admins = people.stream().filter(User::isAdmin).count();
+        User requester = people.stream().filter(u -> u.getId().equals(c.getRequesterId())).findFirst().orElse(null);
         if (approverId.equals(c.getRequesterId())) {
-            if (approver.isAdmin() && admins == 1) return; // the only admin decides their own, on record
-            throw forbidden("본인의 정정 요청은 처리할 수 없습니다.");
+            if (approver.isAdmin() && admins == 1) return null; // the only admin decides their own, on record
+            return "본인의 정정 요청은 처리할 수 없습니다.";
         }
-        if (admins == 0 || approver.isAdmin()) return;
+        if (admins == 0 || approver.isAdmin()) return null;
         if (requester != null && requester.isAdmin()) {
-            throw forbidden("관리자의 정정 요청은 다른 관리자만 처리할 수 있습니다.");
+            return "관리자의 정정 요청은 다른 관리자만 처리할 수 있습니다.";
         }
-        Long deptId = users.findById(c.getRequesterId()).map(User::getDepartmentId).orElse(null);
-        boolean leader = deptId != null && departments.findById(deptId)
-                .map(Department::getLeaderId).filter(approverId::equals).isPresent();
-        if (!leader) {
-            throw forbidden("정정 요청은 요청한 직원의 팀장이나 관리자만 처리할 수 있습니다.");
+        Long deptId = requester == null ? null : requester.getDepartmentId();
+        boolean leader = deptId != null && depts.stream()
+                .anyMatch(d -> d.getId().equals(deptId) && approverId.equals(d.getLeaderId()));
+        return leader ? null : "정정 요청은 요청한 직원의 팀장이나 관리자만 처리할 수 있습니다.";
+    }
+
+    // ----- for the 내 홈 page -----
+
+    /** Pending requests the viewer may decide, oldest first. */
+    @Transactional(readOnly = true)
+    public List<AttendanceViews.Correction> decidableBy(Long viewerId) {
+        User viewer = requireUser(viewerId);
+        List<User> people = users.findAll();
+        List<Department> depts = departments.findAll();
+        return corrections.findAll(Sort.by("createdAt", "id")).stream()
+                .filter(c -> c.getStatus() == CorrectionStatus.REQUESTED)
+                .filter(c -> refusal(c, viewer, people, depts) == null)
+                .map(c -> view(c, records.findById(c.getAttendanceId()).orElse(null)))
+                .toList();
+    }
+
+    /** One day of one user, as in the month view. */
+    @Transactional(readOnly = true)
+    public Day dayOf(Long userId, LocalDate date) {
+        requireUser(userId);
+        return day(date, records.findByUserIdAndWorkDate(userId, date).orElse(null));
+    }
+
+    /** True on weekdays that are not holidays. */
+    @Transactional(readOnly = true)
+    public boolean isWorkday(LocalDate date) {
+        return isWorkday(date, Map.of()) && !holidays.existsById(date);
+    }
+
+    /** The latest work day before date, looking back at most 31 days; null if none. */
+    @Transactional(readOnly = true)
+    public LocalDate previousWorkday(LocalDate date) {
+        for (LocalDate d = date.minusDays(1); !d.isBefore(date.minusDays(31)); d = d.minusDays(1)) {
+            if (isWorkday(d)) return d;
         }
+        return null;
+    }
+
+    /** Work days after from, up to and including to: a request made on a Friday is 1 on Monday. */
+    @Transactional(readOnly = true)
+    public int workdaysAfter(LocalDate from, LocalDate to) {
+        if (!to.isAfter(from)) return 0;
+        java.util.Set<LocalDate> off = holidays.findByDateBetweenOrderByDate(from.plusDays(1), to).stream()
+                .map(Holiday::getDate).collect(Collectors.toSet());
+        int n = 0;
+        for (LocalDate d = from.plusDays(1); !d.isAfter(to); d = d.plusDays(1)) {
+            if (isWorkday(d, Map.of()) && !off.contains(d)) n++;
+        }
+        return n;
+    }
+
+    /** 지각 rule for a check-in time: after 09:00, where 09:00:59 still counts as 09:00. */
+    public static boolean isLate(LocalTime checkIn) {
+        return checkIn != null && checkIn.truncatedTo(ChronoUnit.MINUTES).isAfter(START);
     }
 
     private boolean adminExists() {

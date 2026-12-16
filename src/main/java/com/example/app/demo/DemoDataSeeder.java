@@ -1,7 +1,10 @@
 package com.example.app.demo;
 
 import com.example.app.attendance.AttendanceRecord;
+import com.example.app.attendance.AttendanceCorrection;
+import com.example.app.attendance.AttendanceCorrectionRepository;
 import com.example.app.attendance.AttendanceRecordRepository;
+import com.example.app.attendance.CorrectionStatus;
 import com.example.app.attendance.AttendanceRequests;
 import com.example.app.attendance.AttendanceService;
 import com.example.app.attendance.AttendanceStatus;
@@ -35,6 +38,7 @@ import com.example.app.user.UserRequest;
 import com.example.app.user.UserService;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,11 +98,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final WorkClock clock;
     private final CustomerService customerService;
     private final ContractService contractService;
+    private final AttendanceCorrectionRepository corrections;
 
     public DemoDataSeeder(UserService userService, UserRepository users, DepartmentService departmentService,
             ProjectService projectService, AttendanceService attendanceService, AttendanceRecordRepository records,
             HolidayRepository holidays, WorkClock clock, CustomerService customerService,
-            ContractService contractService) {
+            ContractService contractService, AttendanceCorrectionRepository corrections) {
+        this.corrections = corrections;
         this.customerService = customerService;
         this.contractService = contractService;
         this.userService = userService;
@@ -396,6 +402,46 @@ public class DemoDataSeeder implements ApplicationRunner {
         attendanceService.approve(approved.id(), new AttendanceRequests.Decision(u.get("웅카"), null));
         attendanceService.requestCorrection(new AttendanceRequests.Correction(u.get("마티아스"), pendingDay,
                 LocalTime.of(8, 55), null, "지하철 지연 증명서 제출. 08:55 출입 기록이 있습니다."));
+        seedHomeCases(u, workdays);
+    }
+
+    /**
+     * For 내 홈: 웅카 (개발1팀 팀장) has 6 requests to decide, some waiting 3 or more work days; 로니 sees a rejected
+     * request that is 6 days old (gone from 내 홈 tomorrow); 디에데릭 is on vacation today. Requests are back-dated,
+     * so they are saved directly rather than through the service, which stamps the current time.
+     */
+    private void seedHomeCases(Map<String, Long> u, List<LocalDate> workdays) {
+        int w = workdays.size();
+        LocalDateTime now = clock.now();
+        backdated(u.get("엔드류"), workdays.get(w - 7), LocalTime.of(8, 58), null, workdays.get(w - 6).atTime(9, 30),
+                "고객사 미팅 후 바로 출근했어요. 08:58 출입 기록 있음.");
+        backdated(u.get("엔드류"), workdays.get(w - 3), LocalTime.of(8, 59), null, workdays.get(w - 2).atTime(9, 10),
+                "출근 버튼이 늦게 눌렸어요.");
+        backdated(u.get("콘래드"), workdays.get(w - 2), null, LocalTime.of(18, 20), workdays.get(w - 1).atTime(8, 50),
+                "서버 점검 마치고 퇴근 버튼을 깜빡했어요.");
+        backdated(u.get("나이라"), workdays.get(w - 5), null, LocalTime.of(20, 30), workdays.get(w - 5).atTime(21, 0),
+                "고객사 배포 지원으로 늦게 퇴근했어요.");
+        backdated(u.get("엘라이"), workdays.get(w - 10), LocalTime.of(8, 40), null, workdays.get(w - 9).atTime(9, 5),
+                "상주처 출입 기록 기준으로 고쳐 주세요.");
+        LocalDate earlyDay = workdays.get(w - 4);
+        AttendanceCorrection rejected = backdated(u.get("로니"), earlyDay, null, LocalTime.of(18, 5),
+                earlyDay.atTime(17, 0), "퇴근 버튼을 일찍 눌렀어요.");
+        LocalDateTime decided = now.minusDays(6);
+        if (!decided.isAfter(rejected.getCreatedAt())) decided = rejected.getCreatedAt().plusHours(1);
+        rejected.decide(CorrectionStatus.REJECTED, u.get("데미안"), "병원 진료로 조퇴한 날이에요. 휴가 신청으로 바꿔 주세요.",
+                decided);
+        corrections.save(rejected);
+
+        LocalDate today = clock.today();
+        if (isWorkday(today)) {
+            save(u.get("디에데릭"), today, null, null, true);
+        }
+    }
+
+    private AttendanceCorrection backdated(Long userId, LocalDate day, LocalTime in, LocalTime out,
+            LocalDateTime at, String reason) {
+        Long recordId = records.findByUserIdAndWorkDate(userId, day).orElseThrow().getId();
+        return corrections.save(new AttendanceCorrection(recordId, userId, in, out, reason, at));
     }
 
     private boolean isWorkday(LocalDate d) {

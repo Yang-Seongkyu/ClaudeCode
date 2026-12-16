@@ -30,29 +30,6 @@
       <p class="muted">근무 시간 09:00~18:00 · 09:00을 넘겨 출근하면 지각, 18:00 전에 퇴근하면 조퇴예요.</p>
     </section>
 
-    <section class="my-schedule" x-show="me && schedule" x-cloak>
-      <h2>내 투입 일정 <span class="muted small">6개월 · 배정 계획 기준</span></h2>
-      <div class="board-wrap">
-        <table class="board heat-table" id="my-schedule">
-          <thead>
-            <tr><template x-for="c in (schedule ? schedule.months : [])" :key="c.month"><th x-text="monthLabel(c.month)"></th></template></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <template x-for="c in (schedule ? schedule.months : [])" :key="c.month">
-                <td :class="heatClass(c)" :title="scheduleTitle(c)">
-                  <span x-text="c.average === null ? '-' : c.average + '%'"></span>
-                  <span class="peak" x-show="c.peak > 100" x-text="'▲' + c.peak"></span>
-                  <span class="onsite-mark" x-show="c.onSite">상주</span>
-                </td>
-              </template>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="muted small" x-text="scheduleProjects()"></p>
-    </section>
-
     <section x-show="me" x-cloak>
       <div class="filter">
         <label>월 <input type="month" x-model="month" @change="loadMonth()"></label>
