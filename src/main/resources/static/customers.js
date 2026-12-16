@@ -63,10 +63,24 @@ function customersPage() {
       return parts.length ? '담당 ' + parts.join(' · ') : '담당자 미등록';
     },
 
-    // Project count, and for admins the total of current signed contracts (latest change only).
+    // Projects whose status is 진행 중; the others only appear as counts in metaOf().
+    activeProjectsOf(customerId) {
+      return this.projectsOf(customerId).filter(p => p.status === 'IN_PROGRESS');
+    },
+
+    period(p) {
+      return p.startDate + ' ~ ' + (p.endDate || '');
+    },
+
+    // Project count by status, and for admins the total of current signed contracts (latest change only).
     metaOf(c) {
       const projects = this.projectsOf(c.id);
       let text = (c.businessNumber ? c.businessNumber + ' · ' : '') + '프로젝트 ' + projects.length + '개';
+      const counts = ['IN_PROGRESS', 'PLANNED', 'ON_HOLD', 'COMPLETED']
+        .map(s => projects.filter(p => p.status === s))
+        .filter(list => list.length)
+        .map(list => list[0].statusLabel + ' ' + list.length);
+      if (counts.length) text += ' (' + counts.join(' · ') + ')';
       if (this.perm.admin) {
         const total = this.contracts
           .filter(k => k.customerId === c.id && k.status === 'SIGNED' && !k.superseded)
