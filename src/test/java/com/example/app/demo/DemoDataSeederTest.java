@@ -11,6 +11,7 @@ import com.example.app.attendance.CorrectionStatus;
 import com.example.app.customer.ContractRepository;
 import com.example.app.customer.ContractResponse;
 import com.example.app.customer.ContractService;
+import com.example.app.dashboard.DashboardService;
 import com.example.app.customer.CustomerRepository;
 import com.example.app.department.DepartmentRepository;
 import com.example.app.project.AssignmentRequest;
@@ -46,6 +47,7 @@ class DemoDataSeederTest {
     @Autowired private CustomerRepository customers;
     @Autowired private ContractRepository contracts;
     @Autowired private ContractService contractService;
+    @Autowired private DashboardService dashboard;
 
     @Test
     void seedsTheCompanyOnStartupAndOnlyOnce() {
@@ -56,7 +58,7 @@ class DemoDataSeederTest {
         assertThat(projects.findAll()).allSatisfy(p -> assertThat(p.getCode()).matches("\\d{4}-(SI|SM)-\\d{3}"));
         assertThat(customers.count()).isEqualTo(4);
         assertThat(contracts.count()).isEqualTo(8);
-        assertThat(assignments.count()).isEqualTo(15);
+        assertThat(assignments.count()).isEqualTo(16);
 
         assertThat(seeder.seed()).isFalse();
         assertThat(users.count()).isEqualTo(15);
@@ -97,6 +99,40 @@ class DemoDataSeederTest {
         assertThat(internal.getCustomerId()).isNull();
         assertThat(contractService.ofProject(internal.getId())).singleElement()
                 .satisfies(c -> assertThat(c.amount()).isZero());
+    }
+
+    @Test
+    void dashboardShowsEveryCase() {
+        Map<String, Long> id = users.findAll().stream().collect(Collectors.toMap(User::getName, User::getId));
+        Long cliff = id.get("클리프");
+        var summary = dashboard.summary(cliff);
+        assertThat(summary.idle()).isPositive();
+        assertThat(summary.overloaded()).isPositive();
+        assertThat(summary.endingSoonWithoutNext()).isPositive();
+
+        var ending = dashboard.ending(cliff, 30).assignments();
+        assertThat(ending).filteredOn(e -> e.userName().equals("웅카")).singleElement()
+                .satisfies(e -> assertThat(e.noNext()).isTrue());
+        assertThat(ending).filteredOn(e -> e.userName().equals("엔드류")).singleElement()
+                .satisfies(e -> assertThat(e.next()).isNotNull());
+        assertThat(ending).filteredOn(e -> e.userName().equals("데미안")).singleElement()
+                .satisfies(e -> assertThat(e.pmGap()).isTrue());
+
+        var people = dashboard.allocations(cliff, null, null, null).people();
+        var thisMonth = summary.month();
+        assertThat(people).filteredOn(r -> r.name().equals("얀")).singleElement().satisfies(r ->
+                assertThat(r.months()).filteredOn(c -> c.month().equals(thisMonth)).singleElement()
+                        .satisfies(c -> assertThat(c.peak()).isEqualTo(110)));
+        assertThat(people).filteredOn(r -> r.name().equals("엘라이")).singleElement().satisfies(r ->
+                assertThat(r.months()).filteredOn(c -> c.month().equals(thisMonth)).singleElement()
+                        .satisfies(c -> assertThat(c.onSite()).isTrue()));
+        assertThat(people).filteredOn(r -> r.name().equals("로니")).singleElement()
+                .satisfies(r -> assertThat(r.todayAllocation()).isZero());
+        assertThat(people).filteredOn(r -> r.departmentId() == null).extracting(r -> r.name())
+                .containsExactly("윈스턴");
+        assertThat(dashboard.projectList(cliff).projects())
+                .filteredOn(p -> p.name().equals("사내 근태 시스템 고도화")).singleElement()
+                .satisfies(p -> assertThat(p.nobodyAssigned()).isTrue());
     }
 
     @Test

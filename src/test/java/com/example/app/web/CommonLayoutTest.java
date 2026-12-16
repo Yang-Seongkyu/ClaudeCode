@@ -23,7 +23,7 @@ class CommonLayoutTest {
     @Test
     void everyPageHasTheHeaderAndLoadsCommonScript() throws Exception {
         for (String page : new String[] {"/index.html", "/users.html", "/todo.html", "/departments.html", "/projects.html",
-                "/customers.html", "/attendance.html", "/attendance-board.html"}) {
+                "/customers.html", "/attendance.html", "/attendance-board.html", "/dashboard.html"}) {
             String html = body(page, "text/html");
             assertThat(html).as(page).contains("<header class=\"app-header\"", "<script src=\"common.js\"></script>");
         }
@@ -32,7 +32,7 @@ class CommonLayoutTest {
     @Test
     void commonScriptDrawsMenuAndUserPicker() throws Exception {
         String js = body("/common.js", "text/javascript");
-        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/projects.html'", "'/attendance.html'", "'/attendance-board.html'", "'/todo.html'", "'/customers.html'", "'current-user'",
+        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/projects.html'", "'/attendance.html'", "'/attendance-board.html'", "'/todo.html'", "'/customers.html'", "'/dashboard.html'", "'current-user'",
                 "'/departments'", "app:user-changed");
     }
 
@@ -44,6 +44,20 @@ class CommonLayoutTest {
                 "<script defer src=\"vendor/alpine-3.17.6.min.js\"></script>");
         assertThat(body("/departments.js", "text/javascript")).contains("function departmentsPage()", "'/departments'");
         assertThat(body("/vendor/alpine-3.17.6.min.js", "text/javascript")).contains("Alpine");
+    }
+
+    @Test
+    void dashboardPageUsesAlpineComponentAndDashboardApi() throws Exception {
+        String html = body("/dashboard.html", "text/html");
+        assertThat(html).contains("<title>투입 현황</title>", "x-data=\"dashboardPage()\"", "id=\"allocation-table\"",
+                "id=\"ending-table\"", "id=\"available-table\"", "id=\"project-table\"",
+                "<script src=\"dashboard.js\"></script>");
+        assertThat(body("/dashboard.js", "text/javascript")).contains("function dashboardPage()",
+                "'/dashboard/summary?'", "'/dashboard/allocations?'", "'/dashboard/ending-assignments?'",
+                "'/dashboard/availability?'", "'/dashboard/projects?'");
+        assertThat(body("/attendance.html", "text/html")).contains("id=\"my-schedule\"");
+        assertThat(body("/attendance.js", "text/javascript")).contains("'/dashboard/my-schedule?userId='");
+        assertThat(body("/index.html", "text/html")).contains("href=\"/dashboard.html\"");
     }
 
     @Test

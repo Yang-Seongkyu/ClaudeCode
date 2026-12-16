@@ -2,6 +2,7 @@ package com.example.app.user;
 
 import com.example.app.attendance.AttendanceController;
 import com.example.app.customer.CustomerController;
+import com.example.app.dashboard.DashboardController;
 import com.example.app.department.DepartmentController;
 import com.example.app.project.ProjectController;
 import java.util.LinkedHashMap;
@@ -19,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Turns errors from {@link UserController} into JSON problem details with a readable "detail",
- * so the web page can show the server's message. Applies to the user, department, project, attendance and customer/contract APIs.
+ * so the web page can show the server's message. Applies to the user, department, project, attendance, customer/contract and dashboard APIs.
  *
  * <pre>
  * {"status": 409, "title": "Conflict", "detail": "이미 등록된 이메일입니다: a@b.com"}
@@ -27,7 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
  * </pre>
  */
 @RestControllerAdvice(assignableTypes = {UserController.class, DepartmentController.class, ProjectController.class,
-        AttendanceController.class, CustomerController.class})
+        AttendanceController.class, CustomerController.class, DashboardController.class})
 public class UserApiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
