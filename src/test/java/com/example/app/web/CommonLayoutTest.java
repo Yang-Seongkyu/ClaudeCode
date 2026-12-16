@@ -23,7 +23,7 @@ class CommonLayoutTest {
     @Test
     void everyPageHasTheHeaderAndLoadsCommonScript() throws Exception {
         for (String page : new String[] {"/index.html", "/users.html", "/todo.html", "/departments.html", "/projects.html",
-                "/attendance.html", "/attendance-board.html"}) {
+                "/customers.html", "/attendance.html", "/attendance-board.html"}) {
             String html = body(page, "text/html");
             assertThat(html).as(page).contains("<header class=\"app-header\"", "<script src=\"common.js\"></script>");
         }
@@ -32,7 +32,7 @@ class CommonLayoutTest {
     @Test
     void commonScriptDrawsMenuAndUserPicker() throws Exception {
         String js = body("/common.js", "text/javascript");
-        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/projects.html'", "'/attendance.html'", "'/attendance-board.html'", "'/todo.html'", "'current-user'",
+        assertThat(js).contains("'/users.html'", "'/departments.html'", "'/projects.html'", "'/attendance.html'", "'/attendance-board.html'", "'/todo.html'", "'/customers.html'", "'current-user'",
                 "'/departments'", "app:user-changed");
     }
 
@@ -64,7 +64,17 @@ class CommonLayoutTest {
         assertThat(html).contains("<title>프로젝트 관리</title>", "x-data=\"projectsPage()\"",
                 "<script src=\"projects.js\"></script>");
         assertThat(body("/projects.js", "text/javascript")).contains("function projectsPage()", "'/projects'",
-                "'/assignments'");
+                "'/assignments'", "'/contracts'", "'/customers'");
+    }
+
+    @Test
+    void customersPageUsesAlpineComponent() throws Exception {
+        String html = body("/customers.html", "text/html");
+        assertThat(html).contains("<title>고객사 관리</title>", "x-data=\"customersPage()\"",
+                "<script src=\"customers.js\"></script>");
+        assertThat(body("/customers.js", "text/javascript")).contains("function customersPage()", "'/customers'",
+                "expiringWithinDays");
+        assertThat(body("/index.html", "text/html")).contains("href=\"/customers.html\"");
     }
 
     @Test
