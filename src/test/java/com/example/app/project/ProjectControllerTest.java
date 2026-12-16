@@ -51,7 +51,9 @@ class ProjectControllerTest {
         jdbc.update("DELETE FROM attendance_corrections");
         jdbc.update("DELETE FROM attendance_records");
         jdbc.update("DELETE FROM project_assignments");
+        jdbc.update("DELETE FROM contracts");
         jdbc.update("DELETE FROM projects");
+        jdbc.update("DELETE FROM customers");
         jdbc.update("UPDATE departments SET leader_id = NULL");
         jdbc.update("UPDATE users SET department_id = NULL");
         jdbc.update("DELETE FROM users");

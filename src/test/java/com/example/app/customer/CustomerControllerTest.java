@@ -1,0 +1,279 @@
+package com.example.app.customer;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.app.attendance.WorkClock;
+import com.jayway.jsonpath.JsonPath;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class CustomerControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private WorkClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clearDatabase();
+    }
+
+    @AfterEach
+    void clearDatabase() {
+        clock.setClock(null);
+        jdbc.update("DELETE FROM project_assignments");
+        jdbc.update("DELETE FROM contracts");
+        jdbc.update("DELETE FROM projects");
+        jdbc.update("DELETE FROM customers");
+    }
+
+    private ResultActions send(String method, String url, String json) throws Exception {
+        var builder = switch (method) {
+            case "POST" -> post(url);
+            case "PATCH" -> patch(url);
+            default -> throw new IllegalArgumentException(method);
+        };
+        return mockMvc.perform(builder.contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private static Long id(ResultActions result) throws Exception {
+        return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private Long customer(String name) throws Exception {
+        return id(send("POST", "/customers", "{\"name\": \"" + name + "\"}").andExpect(status().isCreated()));
+    }
+
+    private Long project(String name, Long customerId, String start, String end) throws Exception {
+        String json = "{\"name\": \"" + name + "\", \"type\": \"SM\", \"startDate\": \"" + start + "\""
+                + (end == null ? "" : ", \"endDate\": \"" + end + "\"")
+                + (customerId == null ? "" : ", \"customerId\": " + customerId) + "}";
+        return id(send("POST", "/projects", json).andExpect(status().isCreated()));
+    }
+
+    private ResultActions contract(Long projectId, String json) throws Exception {
+        return send("POST", "/projects/" + projectId + "/contracts", json);
+    }
+
+    // ----- customers -----
+
+    @Test
+    void createsListsUpdatesAndDeletesCustomers() throws Exception {
+        Long id = id(send("POST", "/customers", """
+                {"name": " 붉은사막물산 ", "businessNumber": "123-45-67890", "contactName": "클리프",
+                 "contactEmail": "cliff@redsand.example"}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("붉은사막물산"))
+                .andExpect(jsonPath("$.contactPhone").doesNotExist()));
+        customer("파이웰 은행");
+
+        mockMvc.perform(get("/customers")).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("붉은사막물산"));
+
+        send("PATCH", "/customers/" + id, "{\"contactName\": \"\", \"memo\": \"SI 주요 고객\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contactName").doesNotExist())
+                .andExpect(jsonPath("$.memo").value("SI 주요 고객"))
+                .andExpect(jsonPath("$.businessNumber").value("123-45-67890"));
+
+        mockMvc.perform(delete("/customers/" + id)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/customers/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsBadOrDuplicateCustomers() throws Exception {
+        customer("붉은사막물산");
+        send("POST", "/customers", "{\"name\": \"붉은사막물산\"}").andExpect(status().isConflict());
+        send("POST", "/customers", "{}").andExpect(status().isBadRequest());
+        send("POST", "/customers", "{\"name\": \"  \"}").andExpect(status().isBadRequest());
+        send("POST", "/customers", "{\"name\": \"A\", \"businessNumber\": \"abc\"}")
+                .andExpect(status().isBadRequest());
+        send("POST", "/customers", "{\"name\": \"A\", \"contactEmail\": \"not-mail\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void customerWithProjectsCannotBeDeleted() throws Exception {
+        Long c = customer("파이웰 은행");
+        project("파이웰 SM", c, "2027-01-01", null);
+        mockMvc.perform(delete("/customers/" + c)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("프로젝트가 연결된")));
+    }
+
+    @Test
+    void projectRejectsUnknownCustomer() throws Exception {
+        send("POST", "/projects", "{\"name\": \"P\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", \"customerId\": 9999}")
+                .andExpect(status().isBadRequest());
+    }
+
+    // ----- contracts -----
+
+    @Test
+    void addsContractsToAProjectWithACustomer() throws Exception {
+        Long c = customer("파이웰 은행");
+        Long p = project("파이웰 SM", c, "2027-01-01", null);
+
+        contract(p, """
+                {"name": "2027 유지보수", "status": "SIGNED", "signedDate": "2026-12-20",
+                 "startDate": "2027-01-01", "endDate": "2027-12-31", "amount": 120000000}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("INITIAL"))
+                .andExpect(jsonPath("$.kindLabel").value("최초"))
+                .andExpect(jsonPath("$.statusLabel").value("체결"))
+                .andExpect(jsonPath("$.customerName").value("파이웰 은행"))
+                .andExpect(jsonPath("$.projectName").value("파이웰 SM"))
+                .andExpect(jsonPath("$.amount").value(120000000))
+                .andExpect(jsonPath("$.warnings", hasSize(0)));
+        contract(p, """
+                {"name": "2028 유지보수", "kind": "RENEWAL", "startDate": "2028-01-01", "endDate": "2028-12-31"}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("NEGOTIATING"))
+                .andExpect(jsonPath("$.amount").doesNotExist());
+
+        mockMvc.perform(get("/projects/" + p + "/contracts")).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[1].kind").value("RENEWAL"));
+        mockMvc.perform(get("/contracts?customerId=" + c)).andExpect(jsonPath("$", hasSize(2)));
+        mockMvc.perform(get("/contracts?customerId=" + customer("다른 고객"))).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void contractNeedsACustomerOnTheProject() throws Exception {
+        Long p = project("고객 없는 프로젝트", null, "2027-01-01", null);
+        contract(p, "{\"name\": \"계약\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("고객사")));
+    }
+
+    @Test
+    void rejectsInvalidContracts() throws Exception {
+        Long p = project("P", customer("C"), "2027-01-01", null);
+        contract(p, "{\"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}").andExpect(status().isBadRequest());
+        contract(p, "{\"name\": \"x\", \"startDate\": \"2027-01-01\"}").andExpect(status().isBadRequest());
+        contract(p, "{\"name\": \"x\", \"startDate\": \"2027-07-01\", \"endDate\": \"2027-06-30\"}")
+                .andExpect(status().isBadRequest());
+        contract(p, "{\"name\": \"x\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\", \"amount\": -1}")
+                .andExpect(status().isBadRequest());
+        contract(p, "{\"name\": \"x\", \"status\": \"SIGNED\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("금액")));
+        contract(p, "{\"name\": \"x\", \"kind\": \"WHAT\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}")
+                .andExpect(status().isBadRequest());
+        contract(9999L, "{\"name\": \"x\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void warnsWhenOutsideProjectPeriodOrOverlappingSignedContracts() throws Exception {
+        Long p = project("붉은사막 SI", customer("붉은사막물산"), "2027-01-01", "2027-06-30");
+        contract(p, """
+                {"name": "본계약", "status": "SIGNED", "startDate": "2027-01-01", "endDate": "2027-06-30", "amount": 300000000}""")
+                .andExpect(jsonPath("$.warnings", hasSize(0)));
+        contract(p, """
+                {"name": "하자보수", "status": "SIGNED", "startDate": "2027-06-30", "endDate": "2027-12-31", "amount": 0}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.warnings", hasSize(2)))
+                .andExpect(jsonPath("$.warnings[0]", containsString("프로젝트 기간")))
+                .andExpect(jsonPath("$.warnings[1]", containsString("본계약")));
+        // A contract still being negotiated doesn't warn about overlap.
+        contract(p, """
+                {"name": "변경 협의", "kind": "CHANGE", "startDate": "2027-03-01", "endDate": "2027-06-30"}""")
+                .andExpect(jsonPath("$.warnings", hasSize(0)));
+    }
+
+    @Test
+    void updatesAndDeletesContracts() throws Exception {
+        Long p = project("P", customer("C"), "2027-01-01", null);
+        Long k = id(contract(p, "{\"name\": \"x\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\", \"amount\": 5}"));
+
+        send("PATCH", "/contracts/" + k, "{\"status\": \"SIGNED\", \"signedDate\": \"2026-12-30\", \"memo\": \"메모\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SIGNED"))
+                .andExpect(jsonPath("$.amount").value(5))
+                .andExpect(jsonPath("$.signedDate").value("2026-12-30"));
+        send("PATCH", "/contracts/" + k, "{\"clearAmount\": true}").andExpect(status().isBadRequest());
+        send("PATCH", "/contracts/" + k, "{\"endDate\": \"2026-12-31\"}").andExpect(status().isBadRequest());
+        send("PATCH", "/contracts/" + k, "{\"status\": \"TERMINATED\", \"clearSignedDate\": true, \"memo\": \"\"}")
+                .andExpect(jsonPath("$.signedDate").doesNotExist())
+                .andExpect(jsonPath("$.memo").doesNotExist());
+
+        mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/contracts/" + k)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void completedProjectContractsAreReadOnly() throws Exception {
+        Long p = project("P", customer("C"), "2027-01-01", null);
+        Long k = id(contract(p, "{\"name\": \"x\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}"));
+        send("PATCH", "/projects/" + p, "{\"status\": \"COMPLETED\"}").andExpect(status().isOk());
+
+        send("PATCH", "/contracts/" + k, "{\"name\": \"y\"}").andExpect(status().isConflict());
+        mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isConflict());
+        contract(p, "{\"name\": \"z\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}")
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/projects/" + p + "/contracts")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void projectCustomerIsFixedOnceItHasContracts() throws Exception {
+        Long c1 = customer("C1");
+        Long c2 = customer("C2");
+        Long p = project("P", null, "2027-01-01", null);
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c1 + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.customerId").value(c1));
+        send("PATCH", "/projects/" + p, "{\"customerId\": 9999}").andExpect(status().isBadRequest());
+
+        Long k = id(contract(p, "{\"name\": \"x\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-30\"}"));
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c2 + "}").andExpect(status().isConflict());
+        send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}").andExpect(status().isConflict());
+        send("PATCH", "/projects/" + p, "{\"customerId\": " + c1 + ", \"name\": \"P2\"}").andExpect(status().isOk());
+        mockMvc.perform(delete("/projects/" + p)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("계약")));
+
+        mockMvc.perform(delete("/contracts/" + k)).andExpect(status().isNoContent());
+        send("PATCH", "/projects/" + p, "{\"clearCustomer\": true}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.customerId").doesNotExist());
+        mockMvc.perform(delete("/projects/" + p)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void listsSignedContractsEndingSoon() throws Exception {
+        clock.setClock(Clock.fixed(LocalDateTime.parse("2027-06-01T10:00").atZone(WorkClock.ZONE).toInstant(),
+                WorkClock.ZONE));
+        Long p = project("P", customer("C"), "2026-01-01", null);
+        contract(p, "{\"name\": \"끝남\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2026-06-01\", \"endDate\": \"2027-05-31\"}");
+        contract(p, "{\"name\": \"오늘 끝\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2026-06-01\", \"endDate\": \"2027-06-01\"}");
+        contract(p, "{\"name\": \"30일째\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-07-01\"}");
+        contract(p, "{\"name\": \"31일째\", \"status\": \"SIGNED\", \"amount\": 1, \"startDate\": \"2027-01-01\", \"endDate\": \"2027-07-02\"}");
+        contract(p, "{\"name\": \"협의 중\", \"startDate\": \"2027-01-01\", \"endDate\": \"2027-06-10\"}");
+
+        mockMvc.perform(get("/contracts?expiringWithinDays=30"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].name").value("오늘 끝"))
+                .andExpect(jsonPath("$[1].name").value("30일째"));
+        mockMvc.perform(get("/contracts?expiringWithinDays=-1")).andExpect(status().isBadRequest());
+    }
+}
