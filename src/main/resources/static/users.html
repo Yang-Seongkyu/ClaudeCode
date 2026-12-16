@@ -52,9 +52,17 @@
 
     <p id="error" class="error" role="alert" hidden></p>
 
-    <p id="count" class="count" hidden></p>
+    <div id="list-filter" class="filter" hidden>
+      <label>부서
+        <select id="department-filter">
+          <option value="">전체</option>
+        </select>
+      </label>
+      <p id="count" class="count"></p>
+    </div>
     <ul id="user-list" class="user-list"></ul>
     <p id="empty" class="empty" hidden>등록된 사용자가 없습니다. 위에서 등록해 보세요.</p>
+    <p id="filtered-empty" class="empty" hidden>이 부서에 속한 직원이 없어요.</p>
   </main>
   <script src="common.js"></script>
   <script src="users.js"></script>
