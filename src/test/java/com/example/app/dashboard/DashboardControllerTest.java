@@ -264,6 +264,56 @@ class DashboardControllerTest {
         get("/dashboard/my-schedule?userId=99999").andExpect(status().isNotFound());
     }
 
+    @Test
+    void timelineShowsOnlyPeopleAssignedInTheYearWithOneBarPerAssignment() throws Exception {
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=2027-01").andExpect(status().isOk())
+                .andExpect(jsonPath("$.months", hasSize(12)))
+                .andExpect(jsonPath("$.months[11]").value("2027-12"))
+                // P3 has nobody, so it is not listed; colors follow the start date.
+                .andExpect(jsonPath("$.projects[*].code")
+                        .value(org.hamcrest.Matchers.contains("2026-SM-001", "2027-SI-001")))
+                .andExpect(jsonPath("$.projects[1].colorIndex").value(1))
+                // 클리프 has no assignment and is left out.
+                .andExpect(jsonPath("$.people[*].name")
+                        .value(org.hamcrest.Matchers.contains("나이라", "데미안", "얀", "웅카")))
+                .andExpect(jsonPath("$.people[0].kind").value("EMPLOYEE"))
+                .andExpect(jsonPath("$.people[1].bars", hasSize(2)))
+                .andExpect(jsonPath("$.people[1].bars[0].projectId").value(p2))
+                .andExpect(jsonPath("$.people[1].bars[0].startDate").value("2026-12-01"))
+                .andExpect(jsonPath("$.people[1].bars[0].continuesBefore").value(true))
+                .andExpect(jsonPath("$.people[1].bars[0].continuesAfter").value(false))
+                .andExpect(jsonPath("$.people[1].bars[1].allocation").value(60));
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=2026-01").andExpect(status().isOk())
+                .andExpect(jsonPath("$.people[*].name").value(org.hamcrest.Matchers.contains("데미안", "웅카")))
+                .andExpect(jsonPath("$.people[0].bars[0].continuesAfter").value(true));
+        // Default: 5 months before this month (2026-08 .. 2027-07); 웅카's bar starts inside the range.
+        get("/dashboard/timeline?viewerId=" + cliff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.months[0]").value("2026-08"))
+                .andExpect(jsonPath("$.people[3].name").value("웅카"))
+                .andExpect(jsonPath("$.people[3].bars[0].continuesBefore").value(false));
+    }
+
+    @Test
+    void timelineForOneProjectListsItsPeopleByStartWithEveryStint() throws Exception {
+        assign(p1, yan, "MEMBER", false, 50, "2027-03-02", "2027-03-31"); // back after a gap
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=2027-01&projectId=" + p1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.projectId").value(p1))
+                .andExpect(jsonPath("$.projects", hasSize(2)))
+                .andExpect(jsonPath("$.people[*].name")
+                        .value(org.hamcrest.Matchers.contains("나이라", "얀", "데미안")))
+                .andExpect(jsonPath("$.people[1].bars", hasSize(2)))
+                .andExpect(jsonPath("$.people[1].bars[0].endDate").value("2027-02-10"))
+                .andExpect(jsonPath("$.people[1].bars[1].startDate").value("2027-03-02"))
+                .andExpect(jsonPath("$.people[2].bars", hasSize(1)));
+    }
+
+    @Test
+    void timelineChecksViewerYearAndProject() throws Exception {
+        get("/dashboard/timeline?viewerId=" + yan).andExpect(status().isForbidden());
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=1999-12").andExpect(status().isBadRequest());
+        get("/dashboard/timeline?viewerId=" + cliff + "&projectId=99999").andExpect(status().isNotFound());
+    }
+
     private ResultActions get(String url) throws Exception {
         return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url));
     }

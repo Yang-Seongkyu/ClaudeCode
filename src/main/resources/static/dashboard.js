@@ -18,7 +18,12 @@ function dashboardPage() {
     error: '',
     summary: null,
     table: null,
-    from: null,          // first month of the table, e.g. "2026-12"; null = server default (last month)
+    mode: 'month',       // 'month' = 월별 투입률, 'year' = 연간 프로젝트
+    tlFrom: null,        // first timeline month, e.g. "2026-11"; null = server default (5 months before this month)
+    LANE: 18,            // px per bar lane
+    timeline: null,
+    timelineProject: 0,  // 0 = all projects
+    from: null,          // first month of the table, e.g. "2026-12"; null = server default (5 months before this month)
     tableDept: 0,        // 0 = all, -1 = no department
     tableGrade: '',
     idleOnly: false,
@@ -64,7 +69,8 @@ function dashboardPage() {
         return;
       }
       if (!this.find.start) this.defaultSearchPeriod();
-      await Promise.all([this.loadTable(), this.loadEnding(), this.loadProjects()]);
+      await Promise.all([this.loadTable(), this.loadEnding(), this.loadProjects(),
+        this.mode === 'year' ? this.loadTimeline() : null]);
     },
 
     async run(work) {
@@ -159,6 +165,147 @@ function dashboardPage() {
       this.overOnly = false;
       this.tableDept = 0;
       this.tableGrade = '';
+    },
+
+    // ----- 2-b. 연간 프로젝트 보기 (people × 12 months, moved a month at a time, one bar per assignment) -----
+
+    setMode(mode) {
+      this.mode = mode;
+      if (mode === 'year' && !this.timeline) this.loadTimeline();
+    },
+
+    async loadTimeline() {
+      await this.run(async () => {
+        let q = this.viewerQuery() + (this.tlFrom ? '&from=' + this.tlFrom : '');
+        if (this.timelineProject) q += '&projectId=' + this.timelineProject;
+        this.timeline = await App.api('GET', '/dashboard/timeline?' + q);
+        this.tlFrom = this.timeline.months[0];
+        // A project picked for other months may not run in these.
+        if (this.timelineProject && !this.timeline.projects.some(p => p.projectId === this.timelineProject)) {
+          this.timelineProject = 0;
+        }
+      });
+    },
+
+    shiftTimeline(n) {
+      this.tlFrom = addMonths(this.tlFrom, n);
+      this.loadTimeline();
+    },
+
+    tlMonths() {
+      return this.timeline ? this.timeline.months : [];
+    },
+
+    timelineRange() {
+      const m = this.tlMonths();
+      return m.length ? m[0] + ' ~ ' + m[m.length - 1] : '';
+    },
+
+    tlMonthLabel(m) {
+      const [y, mm] = m.split('-');
+      return (mm === '01' || m === this.tlMonths()[0] ? y.slice(2) + '년 ' : '') + Number(mm) + '월';
+    },
+
+    // Month columns sized by their number of days, so bars and month lines line up.
+    monthTemplate() {
+      return this.tlMonths().map(m => {
+        const [y, mm] = m.split('-').map(Number);
+        return new Date(y, mm, 0).getDate() + 'fr';
+      }).join(' ');
+    },
+
+    // Days from the first shown day (negative before it).
+    dayIndex(dateText) {
+      const [y, m, d] = dateText.split('-').map(Number);
+      const [fy, fm] = this.tlMonths()[0].split('-').map(Number);
+      return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(fy, fm - 1, 1)) / 86400000);
+    },
+
+    rangeDays() {
+      const months = this.tlMonths();
+      const [ly, lm] = months[months.length - 1].split('-').map(Number);
+      return this.dayIndex(ly + '-' + pad(lm) + '-' + pad(new Date(ly, lm, 0).getDate())) + 1;
+    },
+
+    todayOffset() {
+      if (!this.summary || !this.tlMonths().length) return null;
+      const i = this.dayIndex(this.summary.date);
+      const days = this.rangeDays();
+      return i < 0 || i >= days ? null : (i + 0.5) / days * 100;
+    },
+
+    project(id) {
+      return this.timeline ? this.timeline.projects.find(p => p.projectId === id) : null;
+    },
+
+    projectColor(id) {
+      const p = this.project(id);
+      return 'var(--tl-' + ((p ? p.colorIndex : 0) % 10) + ')';
+    },
+
+    legendProjects() {
+      if (!this.timeline) return [];
+      if (!this.timelineProject) return this.timeline.projects;
+      return this.timeline.projects.filter(p => p.projectId === this.timelineProject);
+    },
+
+    timelineRows() {
+      if (!this.timeline) return [];
+      return this.timeline.people.filter(r => {
+        if (this.tableDept === -1 && r.departmentId !== null) return false;
+        if (this.tableDept > 0 && r.departmentId !== this.tableDept) return false;
+        return true;
+      });
+    },
+
+    // Bars that overlap in time go on separate lanes (first lane that is free).
+    withLanes(row) {
+      const ends = [];
+      const bars = row.bars.map(b => {
+        const start = Math.max(0, this.dayIndex(b.startDate));
+        const end = Math.min(this.rangeDays() - 1, this.dayIndex(b.endDate));
+        let lane = ends.findIndex(e => e < start);
+        if (lane === -1) { lane = ends.length; ends.push(end); } else ends[lane] = end;
+        return Object.assign({}, b, { from: start, to: end, lane });
+      });
+      return { bars, lanes: Math.max(1, ends.length) };
+    },
+
+    // All projects: grouped by department like the monthly table. One project: the server's order (by 투입일).
+    timelineGroups() {
+      const out = [];
+      let last;
+      this.timelineRows().forEach(r => {
+        if (!this.timelineProject) {
+          const dept = r.departmentName || '부서 없음';
+          if (dept !== last) {
+            out.push({ key: 'h-' + dept, header: true, name: dept, lanes: 0 });
+            last = dept;
+          }
+        }
+        const laid = this.withLanes(r);
+        out.push({ key: 'u-' + r.userId, header: false, row: r, bars: laid.bars, lanes: laid.lanes });
+      });
+      return out;
+    },
+
+    barStyle(b) {
+      const days = this.rangeDays();
+      return 'left:' + (b.from / days * 100) + '%;width:' + ((b.to - b.from + 1) / days * 100) + '%;top:'
+        + (4 + b.lane * this.LANE) + 'px;background:' + this.projectColor(b.projectId);
+    },
+
+    barLabel(b) {
+      const p = this.project(b.projectId);
+      return (p ? p.name : '') + ' ' + b.allocation + '%';
+    },
+
+    barTitle(r, b) {
+      const p = this.project(b.projectId);
+      return [r.name + (b.role === 'PM' ? ' · PM' : '') + (b.onSite ? ' · 상주' : ''),
+        (p ? p.code + ' ' + p.name : ''),
+        b.startDate + ' ~ ' + b.endDate + ' (철수 예정일 포함)',
+        '투입률 ' + b.allocation + '%'].join('\n');
     },
 
     // ----- 3. ending assignments -----

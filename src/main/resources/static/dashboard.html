@@ -51,6 +51,11 @@
 
       <!-- 2. 인력 투입표 -->
       <h2 id="table">인력 투입표</h2>
+      <div class="mode-switch" role="tablist" aria-label="보기 방식">
+        <button type="button" role="tab" :aria-selected="mode === 'month'" :class="{ on: mode === 'month' }" @click="setMode('month')">월별 투입률</button>
+        <button type="button" role="tab" :aria-selected="mode === 'year'" :class="{ on: mode === 'year' }" @click="setMode('year')">연간 프로젝트</button>
+      </div>
+      <div x-show="mode === 'month'">
       <div class="filter">
         <span>
           <span class="month-step">
@@ -113,6 +118,73 @@
         </table>
       </div>
       <p class="muted small">칸 숫자는 그 달 영업일(주말·공휴일 제외)의 평균 투입률이고, ▲는 하루라도 100%를 넘은 날의 최대치예요. 칸에 마우스를 올리면 프로젝트별 내역이 보여요.</p>
+      </div>
+
+      <!-- 2-b. 연간 프로젝트 보기 -->
+      <div x-show="mode === 'year'" x-cloak id="timeline">
+        <div class="filter">
+          <span>
+            <span class="month-step">
+              <button type="button" class="secondary-btn" @click="shiftTimeline(-1)" aria-label="이전 달">◀</button>
+              <span class="mono" x-text="timelineRange()"></span>
+              <button type="button" class="secondary-btn" @click="shiftTimeline(1)" aria-label="다음 달">▶</button>
+            </span>
+            <label>프로젝트
+              <select x-model.number="timelineProject" @change="loadTimeline()">
+                <option value="0">전체</option>
+                <template x-for="p in (timeline ? timeline.projects : [])" :key="p.projectId">
+                  <option :value="p.projectId" x-text="p.code + ' ' + p.name"></option>
+                </template>
+              </select>
+            </label>
+            <label>부서
+              <select x-model.number="tableDept">
+                <option value="0">전체</option>
+                <template x-for="d in departments()" :key="d.id"><option :value="d.id" x-text="d.name"></option></template>
+                <option value="-1">부서 없음</option>
+              </select>
+            </label>
+          </span>
+          <span class="count" x-text="timelineRows().length + '명'"></span>
+        </div>
+        <div class="legend tl-legend" x-show="timeline && timeline.projects.length">
+          <template x-for="p in legendProjects()" :key="p.projectId">
+            <span><i class="tl-swatch" :style="'background:' + projectColor(p.projectId)"></i><span x-text="p.name"></span></span>
+          </template>
+        </div>
+        <div class="board-wrap" x-show="timelineRows().length">
+          <div class="tl" :style="'--tl-cols:' + monthTemplate()">
+            <div class="tl-row tl-head">
+              <div class="tl-name">직원</div>
+              <div class="tl-track">
+                <template x-for="m in tlMonths()" :key="m">
+                  <span class="tl-month" :class="{ 'this-month': m === thisMonth() }" x-text="tlMonthLabel(m)"></span>
+                </template>
+              </div>
+            </div>
+            <template x-for="g in timelineGroups()" :key="g.key">
+              <div class="tl-row" :class="{ 'tl-group': g.header }">
+                <template x-if="g.header"><div class="tl-name" x-text="g.name"></div></template>
+                <template x-if="!g.header">
+                  <div class="tl-name"><span x-text="g.row.name"></span> <span class="muted small" x-text="g.row.gradeLabel || ''"></span></div>
+                </template>
+                <div class="tl-track" x-show="!g.header" :style="'height:' + (g.lanes * LANE + 8) + 'px'">
+                  <template x-for="m in tlMonths()" :key="m"><span class="tl-cell"></span></template>
+                  <span class="tl-today" x-show="todayOffset() !== null" :style="'left:' + todayOffset() + '%'"></span>
+                  <template x-for="b in (g.header ? [] : g.bars)" :key="b.assignmentId">
+                    <span class="tl-bar" :class="{ 'cut-start': b.continuesBefore, 'cut-end': b.continuesAfter }"
+                          :style="barStyle(b)" :title="barTitle(g.row, b)">
+                      <span x-text="barLabel(b)"></span>
+                    </span>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+        <p class="empty" x-show="timeline && !timelineRows().length">이 기간에 투입된 사람이 없어요.</p>
+        <p class="muted small">막대는 배정의 투입일부터 철수일(계획)까지예요. 보이는 12개월을 벗어나는 배정은 왼쪽·오른쪽 끝에서 잘려 보이고, 같은 프로젝트에 다시 들어간 경우는 막대가 따로 그려져요. 기간이 겹치는 배정은 줄을 나눠 그려요. 막대에 마우스를 올리면 프로젝트, 기간, 투입률이 보여요.</p>
+      </div>
 
       <!-- 3. 곧 끝나는 배정 -->
       <h2 id="ending">곧 끝나는 배정</h2>

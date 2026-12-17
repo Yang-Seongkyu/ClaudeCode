@@ -71,4 +71,26 @@ public final class DashboardViews {
 
     public record MySchedule(Long userId, String name, LocalDate date, List<MonthCell> months) {
     }
+
+    /** A project shown in the timeline; {@code colorIndex} is stable for the range whatever the filter. */
+    public record TimelineProject(Long projectId, String code, String name, String type, boolean internal,
+            String status, LocalDate startDate, LocalDate endDate, int colorIndex) {
+    }
+
+    /**
+     * One assignment as a bar from 투입일 to 철수일. {@code continuesBefore}/{@code continuesAfter} say the
+     * assignment runs past the first or last shown month, so the bar is cut at that edge.
+     */
+    public record TimelineBar(Long assignmentId, Long projectId, String role, boolean onSite, int allocation,
+            LocalDate startDate, LocalDate endDate, boolean continuesBefore, boolean continuesAfter) {
+    }
+
+    /** One person with at least one assignment in the shown months. {@code kind} is EMPLOYEE (외주 later). */
+    public record TimelineRow(String kind, Long userId, String name, String grade, String gradeLabel,
+            Long departmentId, String departmentName, List<TimelineBar> bars) {
+    }
+
+    public record Timeline(LocalDate date, List<String> months, Long projectId, List<TimelineProject> projects,
+            List<TimelineRow> people) {
+    }
 }
