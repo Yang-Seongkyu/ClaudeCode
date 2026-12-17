@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 회색갈기 mane: five slanted strokes, light to dark grey, on the header band colour. -->
+  <rect width="32" height="32" rx="7" fill="#23292e"/>
+  <g transform="translate(0 6) skewX(-18)">
+    <rect x="10" width="2.6" height="20" rx="0.5" fill="#e4e8e8"/>
+    <rect x="14" width="2.6" height="20" rx="0.5" fill="#c2c9ca"/>
+    <rect x="18" width="2.6" height="20" rx="0.5" fill="#9ea7a9"/>
+    <rect x="22" width="2.6" height="20" rx="0.5" fill="#7c8689"/>
+    <rect x="26" width="2.6" height="20" rx="0.5" fill="#5d676a"/>
+  </g>
+</svg>
