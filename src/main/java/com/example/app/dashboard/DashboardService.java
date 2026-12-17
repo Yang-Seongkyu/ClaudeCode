@@ -68,6 +68,7 @@ public class DashboardService {
 
     static final int DEFAULT_MONTHS = 6;
     static final int ENDING_SOON_DAYS = 30;
+    static final int TIMELINE_MONTHS = 12;
     private static final int MAX_MONTHS = 24;
     private static final int MAX_SEARCH_DAYS = 366;
 
@@ -135,16 +136,20 @@ public class DashboardService {
         return new AllocationTable(d.today, range.stream().map(YearMonth::toString).toList(), rows);
     }
 
-    public Timeline timeline(Long viewerId, Integer year, Long projectId) {
+    public Timeline timeline(Long viewerId, YearMonth from, Long projectId) {
         Data d = load();
         requireViewer(d, viewerId);
-        int y = year == null ? d.today.getYear() : year;
-        if (y < 2000 || y > 2100) throw badRequest("연도는 2000년에서 2100년 사이로 골라 주세요.");
+        YearMonth start = from == null ? YearMonth.from(d.today).minusMonths(1) : from;
+        if (start.getYear() < 2000 || start.getYear() > 2100) {
+            throw badRequest("시작 월은 2000년에서 2100년 사이로 골라 주세요.");
+        }
         if (projectId != null && !d.projects.containsKey(projectId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없어요.");
         }
-        LocalDate first = LocalDate.of(y, 1, 1);
-        LocalDate last = LocalDate.of(y, 12, 31);
+        List<YearMonth> range = new ArrayList<>();
+        for (int i = 0; i < TIMELINE_MONTHS; i++) range.add(start.plusMonths(i));
+        LocalDate first = start.atDay(1);
+        LocalDate last = range.get(range.size() - 1).atEndOfMonth();
         List<ProjectAssignment> inYear = d.all.stream()
                 .filter(a -> !a.getStartDate().isAfter(last) && !a.getEndDate().isBefore(first)).toList();
 
@@ -180,7 +185,8 @@ public class DashboardService {
             rows.sort(Comparator.comparing((TimelineRow r) -> r.bars().get(0).startDate())
                     .thenComparing(TimelineRow::name));
         }
-        return new Timeline(d.today, y, projectId, projectViews, rows);
+        return new Timeline(d.today, range.stream().map(YearMonth::toString).toList(), projectId, projectViews,
+                rows);
     }
 
     public EndingList ending(Long viewerId, Integer withinDays) {

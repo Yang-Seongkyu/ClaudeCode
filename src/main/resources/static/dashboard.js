@@ -19,7 +19,8 @@ function dashboardPage() {
     summary: null,
     table: null,
     mode: 'month',       // 'month' = 월별 투입률, 'year' = 연간 프로젝트
-    year: null,          // timeline year; null until the summary gives today's
+    tlFrom: null,        // first timeline month, e.g. "2026-11"; null = server default (last month)
+    LANE: 18,            // px per bar lane
     timeline: null,
     timelineProject: 0,  // 0 = all projects
     from: null,          // first month of the table, e.g. "2026-12"; null = server default (last month)
@@ -68,7 +69,6 @@ function dashboardPage() {
         return;
       }
       if (!this.find.start) this.defaultSearchPeriod();
-      if (!this.year) this.year = Number(this.summary.date.slice(0, 4));
       await Promise.all([this.loadTable(), this.loadEnding(), this.loadProjects(),
         this.mode === 'year' ? this.loadTimeline() : null]);
     },
@@ -167,7 +167,7 @@ function dashboardPage() {
       this.tableGrade = '';
     },
 
-    // ----- 2-b. 연간 프로젝트 보기 (people × 12 months, one bar per assignment) -----
+    // ----- 2-b. 연간 프로젝트 보기 (people × 12 months, moved a month at a time, one bar per assignment) -----
 
     setMode(mode) {
       this.mode = mode;
@@ -176,44 +176,62 @@ function dashboardPage() {
 
     async loadTimeline() {
       await this.run(async () => {
-        let q = this.viewerQuery() + '&year=' + this.year;
+        let q = this.viewerQuery() + (this.tlFrom ? '&from=' + this.tlFrom : '');
         if (this.timelineProject) q += '&projectId=' + this.timelineProject;
         this.timeline = await App.api('GET', '/dashboard/timeline?' + q);
-        // A project picked for another year may not run in this one.
+        this.tlFrom = this.timeline.months[0];
+        // A project picked for other months may not run in these.
         if (this.timelineProject && !this.timeline.projects.some(p => p.projectId === this.timelineProject)) {
           this.timelineProject = 0;
         }
       });
     },
 
-    shiftYear(n) {
-      this.year += n;
+    shiftTimeline(n) {
+      this.tlFrom = addMonths(this.tlFrom, n);
       this.loadTimeline();
+    },
+
+    tlMonths() {
+      return this.timeline ? this.timeline.months : [];
+    },
+
+    timelineRange() {
+      const m = this.tlMonths();
+      return m.length ? m[0] + ' ~ ' + m[m.length - 1] : '';
+    },
+
+    tlMonthLabel(m) {
+      const [y, mm] = m.split('-');
+      return (mm === '01' || m === this.tlMonths()[0] ? y.slice(2) + '년 ' : '') + Number(mm) + '월';
     },
 
     // Month columns sized by their number of days, so bars and month lines line up.
     monthTemplate() {
-      const cols = [];
-      for (let m = 1; m <= 12; m++) cols.push(new Date(this.year, m, 0).getDate() + 'fr');
-      return cols.join(' ');
+      return this.tlMonths().map(m => {
+        const [y, mm] = m.split('-').map(Number);
+        return new Date(y, mm, 0).getDate() + 'fr';
+      }).join(' ');
     },
 
-    isThisMonth(i) {
-      return this.summary && this.summary.month === this.year + '-' + pad(i + 1);
-    },
-
-    dayOfYear(dateText) {
+    // Days from the first shown day (negative before it).
+    dayIndex(dateText) {
       const [y, m, d] = dateText.split('-').map(Number);
-      return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(this.year, 0, 1)) / 86400000);
+      const [fy, fm] = this.tlMonths()[0].split('-').map(Number);
+      return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(fy, fm - 1, 1)) / 86400000);
     },
 
-    daysInYear() {
-      return this.dayOfYear(this.year + '-12-31') + 1;
+    rangeDays() {
+      const months = this.tlMonths();
+      const [ly, lm] = months[months.length - 1].split('-').map(Number);
+      return this.dayIndex(ly + '-' + pad(lm) + '-' + pad(new Date(ly, lm, 0).getDate())) + 1;
     },
 
     todayOffset() {
-      if (!this.summary || !this.summary.date.startsWith(this.year + '-')) return null;
-      return (this.dayOfYear(this.summary.date) + 0.5) / this.daysInYear() * 100;
+      if (!this.summary || !this.tlMonths().length) return null;
+      const i = this.dayIndex(this.summary.date);
+      const days = this.rangeDays();
+      return i < 0 || i >= days ? null : (i + 0.5) / days * 100;
     },
 
     project(id) {
@@ -244,8 +262,8 @@ function dashboardPage() {
     withLanes(row) {
       const ends = [];
       const bars = row.bars.map(b => {
-        const start = Math.max(0, this.dayOfYear(b.startDate));
-        const end = Math.min(this.daysInYear() - 1, this.dayOfYear(b.endDate));
+        const start = Math.max(0, this.dayIndex(b.startDate));
+        const end = Math.min(this.rangeDays() - 1, this.dayIndex(b.endDate));
         let lane = ends.findIndex(e => e < start);
         if (lane === -1) { lane = ends.length; ends.push(end); } else ends[lane] = end;
         return Object.assign({}, b, { from: start, to: end, lane });
@@ -272,9 +290,9 @@ function dashboardPage() {
     },
 
     barStyle(b) {
-      const days = this.daysInYear();
+      const days = this.rangeDays();
       return 'left:' + (b.from / days * 100) + '%;width:' + ((b.to - b.from + 1) / days * 100) + '%;top:'
-        + (4 + b.lane * 26) + 'px;background:' + this.projectColor(b.projectId);
+        + (4 + b.lane * this.LANE) + 'px;background:' + this.projectColor(b.projectId);
     },
 
     barLabel(b) {

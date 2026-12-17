@@ -125,9 +125,9 @@
         <div class="filter">
           <span>
             <span class="month-step">
-              <button type="button" class="secondary-btn" @click="shiftYear(-1)" aria-label="이전 해">◀</button>
-              <span class="mono" x-text="year + '년'"></span>
-              <button type="button" class="secondary-btn" @click="shiftYear(1)" aria-label="다음 해">▶</button>
+              <button type="button" class="secondary-btn" @click="shiftTimeline(-1)" aria-label="이전 달">◀</button>
+              <span class="mono" x-text="timelineRange()"></span>
+              <button type="button" class="secondary-btn" @click="shiftTimeline(1)" aria-label="다음 달">▶</button>
             </span>
             <label>프로젝트
               <select x-model.number="timelineProject" @change="loadTimeline()">
@@ -157,8 +157,8 @@
             <div class="tl-row tl-head">
               <div class="tl-name">직원</div>
               <div class="tl-track">
-                <template x-for="(m, i) in 12" :key="i">
-                  <span class="tl-month" :class="{ 'this-month': isThisMonth(i) }" x-text="(i + 1) + '월'"></span>
+                <template x-for="m in tlMonths()" :key="m">
+                  <span class="tl-month" :class="{ 'this-month': m === thisMonth() }" x-text="tlMonthLabel(m)"></span>
                 </template>
               </div>
             </div>
@@ -168,8 +168,8 @@
                 <template x-if="!g.header">
                   <div class="tl-name"><span x-text="g.row.name"></span> <span class="muted small" x-text="g.row.gradeLabel || ''"></span></div>
                 </template>
-                <div class="tl-track" x-show="!g.header" :style="'height:' + (g.lanes * 26 + 8) + 'px'">
-                  <template x-for="(m, i) in 12" :key="i"><span class="tl-cell"></span></template>
+                <div class="tl-track" x-show="!g.header" :style="'height:' + (g.lanes * LANE + 8) + 'px'">
+                  <template x-for="m in tlMonths()" :key="m"><span class="tl-cell"></span></template>
                   <span class="tl-today" x-show="todayOffset() !== null" :style="'left:' + todayOffset() + '%'"></span>
                   <template x-for="b in (g.header ? [] : g.bars)" :key="b.assignmentId">
                     <span class="tl-bar" :class="{ 'cut-start': b.continuesBefore, 'cut-end': b.continuesAfter }"
@@ -182,8 +182,8 @@
             </template>
           </div>
         </div>
-        <p class="empty" x-show="timeline && !timelineRows().length">이 해에 투입된 사람이 없어요.</p>
-        <p class="muted small">막대는 배정의 투입일부터 철수일(계획)까지예요. 해를 넘는 배정은 왼쪽·오른쪽 끝에서 잘려 보이고, 같은 프로젝트에 다시 들어간 경우는 막대가 따로 그려져요. 기간이 겹치는 배정은 줄을 나눠 그려요. 막대에 마우스를 올리면 프로젝트, 기간, 투입률이 보여요.</p>
+        <p class="empty" x-show="timeline && !timelineRows().length">이 기간에 투입된 사람이 없어요.</p>
+        <p class="muted small">막대는 배정의 투입일부터 철수일(계획)까지예요. 보이는 12개월을 벗어나는 배정은 왼쪽·오른쪽 끝에서 잘려 보이고, 같은 프로젝트에 다시 들어간 경우는 막대가 따로 그려져요. 기간이 겹치는 배정은 줄을 나눠 그려요. 막대에 마우스를 올리면 프로젝트, 기간, 투입률이 보여요.</p>
       </div>
 
       <!-- 3. 곧 끝나는 배정 -->

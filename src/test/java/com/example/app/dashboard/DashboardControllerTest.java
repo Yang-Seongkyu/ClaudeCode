@@ -266,8 +266,9 @@ class DashboardControllerTest {
 
     @Test
     void timelineShowsOnlyPeopleAssignedInTheYearWithOneBarPerAssignment() throws Exception {
-        get("/dashboard/timeline?viewerId=" + cliff).andExpect(status().isOk())
-                .andExpect(jsonPath("$.year").value(2027))
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=2027-01").andExpect(status().isOk())
+                .andExpect(jsonPath("$.months", hasSize(12)))
+                .andExpect(jsonPath("$.months[11]").value("2027-12"))
                 // P3 has nobody, so it is not listed; colors follow the start date.
                 .andExpect(jsonPath("$.projects[*].code")
                         .value(org.hamcrest.Matchers.contains("2026-SM-001", "2027-SI-001")))
@@ -282,15 +283,20 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.people[1].bars[0].continuesBefore").value(true))
                 .andExpect(jsonPath("$.people[1].bars[0].continuesAfter").value(false))
                 .andExpect(jsonPath("$.people[1].bars[1].allocation").value(60));
-        get("/dashboard/timeline?viewerId=" + cliff + "&year=2026").andExpect(status().isOk())
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=2026-01").andExpect(status().isOk())
                 .andExpect(jsonPath("$.people[*].name").value(org.hamcrest.Matchers.contains("데미안", "웅카")))
                 .andExpect(jsonPath("$.people[0].bars[0].continuesAfter").value(true));
+        // Default: 12 months from last month (2026-12 .. 2027-11); 웅카's bar starts before the range.
+        get("/dashboard/timeline?viewerId=" + cliff).andExpect(status().isOk())
+                .andExpect(jsonPath("$.months[0]").value("2026-12"))
+                .andExpect(jsonPath("$.people[3].name").value("웅카"))
+                .andExpect(jsonPath("$.people[3].bars[0].continuesBefore").value(false));
     }
 
     @Test
     void timelineForOneProjectListsItsPeopleByStartWithEveryStint() throws Exception {
         assign(p1, yan, "MEMBER", false, 50, "2027-03-02", "2027-03-31"); // back after a gap
-        get("/dashboard/timeline?viewerId=" + cliff + "&projectId=" + p1).andExpect(status().isOk())
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=2027-01&projectId=" + p1).andExpect(status().isOk())
                 .andExpect(jsonPath("$.projectId").value(p1))
                 .andExpect(jsonPath("$.projects", hasSize(2)))
                 .andExpect(jsonPath("$.people[*].name")
@@ -304,7 +310,7 @@ class DashboardControllerTest {
     @Test
     void timelineChecksViewerYearAndProject() throws Exception {
         get("/dashboard/timeline?viewerId=" + yan).andExpect(status().isForbidden());
-        get("/dashboard/timeline?viewerId=" + cliff + "&year=1999").andExpect(status().isBadRequest());
+        get("/dashboard/timeline?viewerId=" + cliff + "&from=1999-12").andExpect(status().isBadRequest());
         get("/dashboard/timeline?viewerId=" + cliff + "&projectId=99999").andExpect(status().isNotFound());
     }
 
