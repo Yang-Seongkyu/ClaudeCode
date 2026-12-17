@@ -286,9 +286,9 @@ class DashboardControllerTest {
         get("/dashboard/timeline?viewerId=" + cliff + "&from=2026-01").andExpect(status().isOk())
                 .andExpect(jsonPath("$.people[*].name").value(org.hamcrest.Matchers.contains("데미안", "웅카")))
                 .andExpect(jsonPath("$.people[0].bars[0].continuesAfter").value(true));
-        // Default: 12 months from last month (2026-12 .. 2027-11); 웅카's bar starts before the range.
+        // Default: 5 months before this month (2026-08 .. 2027-07); 웅카's bar starts inside the range.
         get("/dashboard/timeline?viewerId=" + cliff).andExpect(status().isOk())
-                .andExpect(jsonPath("$.months[0]").value("2026-12"))
+                .andExpect(jsonPath("$.months[0]").value("2026-08"))
                 .andExpect(jsonPath("$.people[3].name").value("웅카"))
                 .andExpect(jsonPath("$.people[3].bars[0].continuesBefore").value(false));
     }

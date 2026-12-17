@@ -112,7 +112,7 @@
 | GET | `/dashboard/ending-assignments` | `viewerId`, `withinDays` | 곧 끝나는 배정 |
 | GET | `/dashboard/availability` | `viewerId`, `start`, `end`, `allocation`, `onSite`, `departmentId`, `grade` | 투입 가능한 사람 찾기 |
 | GET | `/dashboard/projects` | `viewerId` | 프로젝트별 진행률·인원·PM·예정 공수(M/M), PM 없음·배정 없음·곧 종료 표시 |
-| GET | `/dashboard/timeline` | `viewerId`, `from`(월, 기본 지난달부터 12개월), `projectId`(없으면 전체) | 연간 프로젝트 보기: 보이는 12개월에 배정이 있는 사람만, 배정마다 투입일~철수일 막대(`allocation`, `role`, 12개월 밖으로 이어지면 `continuesBefore`/`continuesAfter`). `months`는 보이는 12개월, `projects`는 그 기간 배정이 있는 프로젝트와 고정 색 번호 `colorIndex`. 사람마다 `kind`(지금은 `EMPLOYEE`, 외주는 나중에) |
+| GET | `/dashboard/timeline` | `viewerId`, `from`(월, 기본 이번 달 5개월 전부터 12개월), `projectId`(없으면 전체) | 연간 프로젝트 보기: 보이는 12개월에 배정이 있는 사람만, 배정마다 투입일~철수일 막대(`allocation`, `role`, 12개월 밖으로 이어지면 `continuesBefore`/`continuesAfter`). `months`는 보이는 12개월, `projects`는 그 기간 배정이 있는 프로젝트와 고정 색 번호 `colorIndex`. 사람마다 `kind`(지금은 `EMPLOYEE`, 외주는 나중에) |
 | GET | `/dashboard/my-schedule` | `userId`, `from`, `months` | 본인의 월별 투입 일정 (누구나) |
 
 - 권한: `my-schedule` 말고는 관리자·팀장·현재 PM만 (403).

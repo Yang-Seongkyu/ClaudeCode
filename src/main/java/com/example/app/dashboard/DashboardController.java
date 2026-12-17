@@ -61,7 +61,7 @@ public class DashboardController {
     }
 
     /**
-     * 연간 프로젝트 보기: 12 months from {@code from} (like 2027-01, default last month), people assigned in
+     * 연간 프로젝트 보기: 12 months from {@code from} (like 2027-01, default 5 months before this month), people assigned in
      * them with one bar per assignment; {@code projectId} keeps only that project's people and bars.
      */
     @GetMapping("/timeline")

@@ -69,6 +69,7 @@ public class DashboardService {
     static final int DEFAULT_MONTHS = 6;
     static final int ENDING_SOON_DAYS = 30;
     static final int TIMELINE_MONTHS = 12;
+    static final int TIMELINE_MONTHS_BEFORE = 5; // default: this month is the 6th column
     private static final int MAX_MONTHS = 24;
     private static final int MAX_SEARCH_DAYS = 366;
 
@@ -139,7 +140,7 @@ public class DashboardService {
     public Timeline timeline(Long viewerId, YearMonth from, Long projectId) {
         Data d = load();
         requireViewer(d, viewerId);
-        YearMonth start = from == null ? YearMonth.from(d.today).minusMonths(1) : from;
+        YearMonth start = from == null ? YearMonth.from(d.today).minusMonths(TIMELINE_MONTHS_BEFORE) : from;
         if (start.getYear() < 2000 || start.getYear() > 2100) {
             throw badRequest("시작 월은 2000년에서 2100년 사이로 골라 주세요.");
         }

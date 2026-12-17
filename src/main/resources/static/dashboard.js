@@ -19,11 +19,11 @@ function dashboardPage() {
     summary: null,
     table: null,
     mode: 'month',       // 'month' = 월별 투입률, 'year' = 연간 프로젝트
-    tlFrom: null,        // first timeline month, e.g. "2026-11"; null = server default (last month)
+    tlFrom: null,        // first timeline month, e.g. "2026-11"; null = server default (5 months before this month)
     LANE: 18,            // px per bar lane
     timeline: null,
     timelineProject: 0,  // 0 = all projects
-    from: null,          // first month of the table, e.g. "2026-12"; null = server default (last month)
+    from: null,          // first month of the table, e.g. "2026-12"; null = server default (5 months before this month)
     tableDept: 0,        // 0 = all, -1 = no department
     tableGrade: '',
     idleOnly: false,
