@@ -18,6 +18,10 @@ function dashboardPage() {
     error: '',
     summary: null,
     table: null,
+    mode: 'month',       // 'month' = 월별 투입률, 'year' = 연간 프로젝트
+    year: null,          // timeline year; null until the summary gives today's
+    timeline: null,
+    timelineProject: 0,  // 0 = all projects
     from: null,          // first month of the table, e.g. "2026-12"; null = server default (last month)
     tableDept: 0,        // 0 = all, -1 = no department
     tableGrade: '',
@@ -64,7 +68,9 @@ function dashboardPage() {
         return;
       }
       if (!this.find.start) this.defaultSearchPeriod();
-      await Promise.all([this.loadTable(), this.loadEnding(), this.loadProjects()]);
+      if (!this.year) this.year = Number(this.summary.date.slice(0, 4));
+      await Promise.all([this.loadTable(), this.loadEnding(), this.loadProjects(),
+        this.mode === 'year' ? this.loadTimeline() : null]);
     },
 
     async run(work) {
@@ -159,6 +165,129 @@ function dashboardPage() {
       this.overOnly = false;
       this.tableDept = 0;
       this.tableGrade = '';
+    },
+
+    // ----- 2-b. 연간 프로젝트 보기 (people × 12 months, one bar per assignment) -----
+
+    setMode(mode) {
+      this.mode = mode;
+      if (mode === 'year' && !this.timeline) this.loadTimeline();
+    },
+
+    async loadTimeline() {
+      await this.run(async () => {
+        let q = this.viewerQuery() + '&year=' + this.year;
+        if (this.timelineProject) q += '&projectId=' + this.timelineProject;
+        this.timeline = await App.api('GET', '/dashboard/timeline?' + q);
+        // A project picked for another year may not run in this one.
+        if (this.timelineProject && !this.timeline.projects.some(p => p.projectId === this.timelineProject)) {
+          this.timelineProject = 0;
+        }
+      });
+    },
+
+    shiftYear(n) {
+      this.year += n;
+      this.loadTimeline();
+    },
+
+    // Month columns sized by their number of days, so bars and month lines line up.
+    monthTemplate() {
+      const cols = [];
+      for (let m = 1; m <= 12; m++) cols.push(new Date(this.year, m, 0).getDate() + 'fr');
+      return cols.join(' ');
+    },
+
+    isThisMonth(i) {
+      return this.summary && this.summary.month === this.year + '-' + pad(i + 1);
+    },
+
+    dayOfYear(dateText) {
+      const [y, m, d] = dateText.split('-').map(Number);
+      return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(this.year, 0, 1)) / 86400000);
+    },
+
+    daysInYear() {
+      return this.dayOfYear(this.year + '-12-31') + 1;
+    },
+
+    todayOffset() {
+      if (!this.summary || !this.summary.date.startsWith(this.year + '-')) return null;
+      return (this.dayOfYear(this.summary.date) + 0.5) / this.daysInYear() * 100;
+    },
+
+    project(id) {
+      return this.timeline ? this.timeline.projects.find(p => p.projectId === id) : null;
+    },
+
+    projectColor(id) {
+      const p = this.project(id);
+      return 'var(--tl-' + ((p ? p.colorIndex : 0) % 10) + ')';
+    },
+
+    legendProjects() {
+      if (!this.timeline) return [];
+      if (!this.timelineProject) return this.timeline.projects;
+      return this.timeline.projects.filter(p => p.projectId === this.timelineProject);
+    },
+
+    timelineRows() {
+      if (!this.timeline) return [];
+      return this.timeline.people.filter(r => {
+        if (this.tableDept === -1 && r.departmentId !== null) return false;
+        if (this.tableDept > 0 && r.departmentId !== this.tableDept) return false;
+        return true;
+      });
+    },
+
+    // Bars that overlap in time go on separate lanes (first lane that is free).
+    withLanes(row) {
+      const ends = [];
+      const bars = row.bars.map(b => {
+        const start = Math.max(0, this.dayOfYear(b.startDate));
+        const end = Math.min(this.daysInYear() - 1, this.dayOfYear(b.endDate));
+        let lane = ends.findIndex(e => e < start);
+        if (lane === -1) { lane = ends.length; ends.push(end); } else ends[lane] = end;
+        return Object.assign({}, b, { from: start, to: end, lane });
+      });
+      return { bars, lanes: Math.max(1, ends.length) };
+    },
+
+    // All projects: grouped by department like the monthly table. One project: the server's order (by 투입일).
+    timelineGroups() {
+      const out = [];
+      let last;
+      this.timelineRows().forEach(r => {
+        if (!this.timelineProject) {
+          const dept = r.departmentName || '부서 없음';
+          if (dept !== last) {
+            out.push({ key: 'h-' + dept, header: true, name: dept, lanes: 0 });
+            last = dept;
+          }
+        }
+        const laid = this.withLanes(r);
+        out.push({ key: 'u-' + r.userId, header: false, row: r, bars: laid.bars, lanes: laid.lanes });
+      });
+      return out;
+    },
+
+    barStyle(b) {
+      const days = this.daysInYear();
+      return 'left:' + (b.from / days * 100) + '%;width:' + ((b.to - b.from + 1) / days * 100) + '%;top:'
+        + (4 + b.lane * 26) + 'px;background:' + this.projectColor(b.projectId);
+    },
+
+    barLabel(b) {
+      const p = this.project(b.projectId);
+      return (p ? p.name : '') + ' ' + b.allocation + '%';
+    },
+
+    barTitle(r, b) {
+      const p = this.project(b.projectId);
+      return [r.name + (b.role === 'PM' ? ' · PM' : '') + (b.onSite ? ' · 상주' : ''),
+        (p ? p.code + ' ' + p.name : ''),
+        b.startDate + ' ~ ' + b.endDate + ' (철수 예정일 포함)',
+        '투입률 ' + b.allocation + '%'].join('\n');
     },
 
     // ----- 3. ending assignments -----

@@ -6,6 +6,7 @@ import com.example.app.dashboard.DashboardViews.EndingList;
 import com.example.app.dashboard.DashboardViews.MySchedule;
 import com.example.app.dashboard.DashboardViews.ProjectList;
 import com.example.app.dashboard.DashboardViews.Summary;
+import com.example.app.dashboard.DashboardViews.Timeline;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,6 +58,16 @@ public class DashboardController {
     @GetMapping("/projects")
     public ProjectList projects(@RequestParam(required = false) Long viewerId) {
         return service.projectList(viewerId);
+    }
+
+    /**
+     * 연간 프로젝트 보기: people assigned in {@code year} (default this year) with one bar per assignment;
+     * {@code projectId} keeps only that project's people and bars.
+     */
+    @GetMapping("/timeline")
+    public Timeline timeline(@RequestParam(required = false) Long viewerId,
+            @RequestParam(required = false) Integer year, @RequestParam(required = false) Long projectId) {
+        return service.timeline(viewerId, year, projectId);
     }
 
     /** One person's own months, for 내 근태. Open to everyone. */

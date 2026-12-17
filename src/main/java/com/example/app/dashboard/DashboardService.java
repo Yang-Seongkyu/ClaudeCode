@@ -16,6 +16,10 @@ import com.example.app.dashboard.DashboardViews.PersonRow;
 import com.example.app.dashboard.DashboardViews.ProjectList;
 import com.example.app.dashboard.DashboardViews.ProjectRow;
 import com.example.app.dashboard.DashboardViews.Summary;
+import com.example.app.dashboard.DashboardViews.Timeline;
+import com.example.app.dashboard.DashboardViews.TimelineBar;
+import com.example.app.dashboard.DashboardViews.TimelineProject;
+import com.example.app.dashboard.DashboardViews.TimelineRow;
 import com.example.app.dashboard.DashboardViews.Viewer;
 import com.example.app.department.Department;
 import com.example.app.department.DepartmentRepository;
@@ -129,6 +133,54 @@ public class DashboardService {
                     d.departmentName(u.getDepartmentId()), dayTotal(mine, d.today), monthCells(d, mine, range)));
         }
         return new AllocationTable(d.today, range.stream().map(YearMonth::toString).toList(), rows);
+    }
+
+    public Timeline timeline(Long viewerId, Integer year, Long projectId) {
+        Data d = load();
+        requireViewer(d, viewerId);
+        int y = year == null ? d.today.getYear() : year;
+        if (y < 2000 || y > 2100) throw badRequest("연도는 2000년에서 2100년 사이로 골라 주세요.");
+        if (projectId != null && !d.projects.containsKey(projectId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "프로젝트를 찾을 수 없어요.");
+        }
+        LocalDate first = LocalDate.of(y, 1, 1);
+        LocalDate last = LocalDate.of(y, 12, 31);
+        List<ProjectAssignment> inYear = d.all.stream()
+                .filter(a -> !a.getStartDate().isAfter(last) && !a.getEndDate().isBefore(first)).toList();
+
+        Set<Long> projectIds = inYear.stream().map(ProjectAssignment::getProjectId).collect(Collectors.toSet());
+        List<Project> shown = d.projects.values().stream().filter(p -> projectIds.contains(p.getId()))
+                .sorted(Comparator.comparing(Project::getStartDate).thenComparing(Project::getCode)).toList();
+        List<TimelineProject> projectViews = new ArrayList<>();
+        for (int i = 0; i < shown.size(); i++) {
+            Project p = shown.get(i);
+            projectViews.add(new TimelineProject(p.getId(), p.getCode(), p.getName(), p.getType().name(),
+                    p.isInternal(), p.getStatus().name(), p.getStartDate(), p.getEndDate(), i));
+        }
+
+        Map<Long, List<ProjectAssignment>> byUser = inYear.stream()
+                .filter(a -> projectId == null || projectId.equals(a.getProjectId()))
+                .collect(Collectors.groupingBy(ProjectAssignment::getUserId));
+        List<TimelineRow> rows = new ArrayList<>();
+        for (User u : d.sortedUsers()) {
+            List<ProjectAssignment> mine = byUser.get(u.getId());
+            if (mine == null) continue;
+            List<TimelineBar> bars = mine.stream()
+                    .sorted(Comparator.comparing(ProjectAssignment::getStartDate)
+                            .thenComparing(ProjectAssignment::getId))
+                    .map(a -> new TimelineBar(a.getId(), a.getProjectId(), a.getRole().name(), a.isOnSite(),
+                            a.getAllocation(), a.getStartDate(), a.getEndDate(), a.getStartDate().isBefore(first),
+                            a.getEndDate().isAfter(last)))
+                    .toList();
+            rows.add(new TimelineRow("EMPLOYEE", u.getId(), u.getName(), u.getGrade(), u.getGradeLabel(),
+                    u.getDepartmentId(), d.departmentName(u.getDepartmentId()), bars));
+        }
+        if (projectId != null) {
+            // One project: earliest 투입일 first, like a Gantt chart.
+            rows.sort(Comparator.comparing((TimelineRow r) -> r.bars().get(0).startDate())
+                    .thenComparing(TimelineRow::name));
+        }
+        return new Timeline(d.today, y, projectId, projectViews, rows);
     }
 
     public EndingList ending(Long viewerId, Integer withinDays) {
