@@ -25,8 +25,14 @@ class CommonLayoutTest {
         for (String page : new String[] {"/index.html", "/users.html", "/todo.html", "/departments.html", "/projects.html",
                 "/customers.html", "/attendance.html", "/attendance-board.html", "/dashboard.html"}) {
             String html = body(page, "text/html");
-            assertThat(html).as(page).contains("<header class=\"app-header\"", "<script src=\"common.js\"></script>");
+            assertThat(html).as(page).contains("<header class=\"app-header\"", "<script src=\"common.js\"></script>",
+                    "<link rel=\"icon\" href=\"/favicon.svg\"");
         }
+    }
+
+    @Test
+    void faviconIsServed() throws Exception {
+        assertThat(body("/favicon.svg", "image/svg+xml")).contains("<svg");
     }
 
     @Test
