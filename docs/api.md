@@ -47,7 +47,7 @@
 | --- | --- | --- | --- |
 | GET | `/projects` | | 전체 목록 |
 | GET | `/projects/{id}` | | 한 프로젝트 |
-| POST | `/projects` | `name`*, `type`*(`SI`·`SM`), `status`, `startDate`*, `endDate`*, `description`, `createdBy`, `customerId`, `internal`, `contract`(첫 계약), `color`(`#rrggbb`) | 등록. 고객사와 첫 계약이 필요하고, 사내(`internal: true`)면 고객사 없이 0원 체결 계약이 자동으로 생김. `color`를 안 주면 유형 계열(SI 진한 파랑, SM 연한 빨강) 중 가장 덜 쓰인 색이 정해짐. 응답의 `displayColor`는 색이 없는 예전 프로젝트에도 유형 계열 색을 줌 |
+| POST | `/projects` | `name`*, `type`*(`SI`·`SM`), `status`, `startDate`*, `endDate`*, `description`, `createdBy`, `customerId`, `internal`, `contract`(첫 계약), `color`(`#rrggbb`) | 등록. 고객사와 첫 계약이 필요하고, 사내(`internal: true`)면 고객사 없이 0원 체결 계약이 자동으로 생김. `color`를 안 주면 유형 계열(SI 구축은 파랑·청록·녹색, SM 유지보수는 빨강·주황·분홍) 중 가장 덜 쓰인 색이 정해짐. 기존 프로젝트도 V10에서 유형 계열 색을 받음 |
 | PATCH | `/projects/{id}` | `name`, `type`, `status`, `startDate`, `endDate`, `description`, `customerId`, `clearCustomer`, `color`, `autoColor` | 수정 (종료일은 지울 수 없음). 색은 완료된 프로젝트도 바꿀 수 있고, `autoColor: true`면 유형 계열 색으로 다시 정함. 자동 색인 프로젝트는 유형을 바꾸면 색도 새 유형 계열로 바뀜 |
 | DELETE | `/projects/{id}` | | 삭제 (409: 배정이 있음). 협의 중 계약은 같이 지워짐 |
 | GET | `/projects/{id}/assignments` | | 프로젝트의 배정 |

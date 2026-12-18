@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
 
 /**
  * Colors of project bars (연간 프로젝트 보기). A project may pick any color; when it doesn't, one is chosen
- * from its type's family so the type shows at a glance: SI in deep blues, SM (유지보수) in light reds.
+ * from its type's family so the type shows at a glance: SI (구축) in deep blues, teals and greens, SM (유지보수)
+ * in light reds, oranges and pinks. The V10 migration gave older projects colors with the same palettes.
  */
 public final class ProjectColors {
 
@@ -14,10 +15,10 @@ public final class ProjectColors {
     public static final Pattern HEX = Pattern.compile("#[0-9a-fA-F]{6}");
 
     public static final List<String> SI = List.of(
-            "#1f4e8c", "#2a64b0", "#163a6b", "#1d6a96", "#3a4f9a", "#22548a");
+            "#1f4e8c", "#2a64b0", "#17707a", "#1e6b45", "#3a4f9a", "#1d6a96", "#3c7a2e", "#163a6b");
 
     public static final List<String> SM = List.of(
-            "#f3a6a0", "#f7c3bc", "#eb9a8f", "#f2b8c6", "#f5b49a", "#e8a3a8");
+            "#f3a6a0", "#f5b07a", "#f2b8c6", "#f9cf8b", "#eb9a8f", "#f6b896", "#e8a3a8", "#f7c3bc");
 
     private ProjectColors() {
     }

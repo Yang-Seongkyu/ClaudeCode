@@ -28,10 +28,10 @@ function projectsPage() {
       contractName: '', contractStatus: 'NEGOTIATING', contractSignedDate: '', contractAmount: '', color: '' };
   }
 
-  // Same colors as ProjectColors.java: SI deep blues, SM (유지보수) light reds. color '' = 자동.
+  // Same colors as ProjectColors.java: SI (구축) deep blues and greens, SM (유지보수) light reds and oranges. color '' = 자동.
   const PALETTES = {
-    SI: ['#1f4e8c', '#2a64b0', '#163a6b', '#1d6a96', '#3a4f9a', '#22548a'],
-    SM: ['#f3a6a0', '#f7c3bc', '#eb9a8f', '#f2b8c6', '#f5b49a', '#e8a3a8']
+    SI: ['#1f4e8c', '#2a64b0', '#17707a', '#1e6b45', '#3a4f9a', '#1d6a96', '#3c7a2e', '#163a6b'],
+    SM: ['#f3a6a0', '#f5b07a', '#f2b8c6', '#f9cf8b', '#eb9a8f', '#f6b896', '#e8a3a8', '#f7c3bc']
   };
 
   const KINDS = [
