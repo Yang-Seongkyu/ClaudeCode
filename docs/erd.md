@@ -73,6 +73,7 @@ erDiagram
     bigint created_by FK "만든 사람 (팀장은 자기 것만 수정)"
     bigint customer_id FK "고객사 (사내면 없음)"
     boolean internal "사내 프로젝트, 계약 0원 (V9)"
+    string color "막대 색 #rrggbb (V10, 기존 프로젝트도 유형 계열로 채움)"
     timestamp created_at
   }
   project_assignments {

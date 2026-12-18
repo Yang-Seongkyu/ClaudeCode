@@ -25,8 +25,14 @@ function projectsPage() {
   function emptyProjectForm() {
     // customerId -1 = 사내 프로젝트 (no customer, 0원 contract made by the server).
     return { name: '', type: 'SI', status: 'PLANNED', startDate: '', endDate: '', description: '', customerId: 0,
-      contractName: '', contractStatus: 'NEGOTIATING', contractSignedDate: '', contractAmount: '' };
+      contractName: '', contractStatus: 'NEGOTIATING', contractSignedDate: '', contractAmount: '', color: '' };
   }
+
+  // Same colors as ProjectColors.java: SI (구축) deep blues and greens, SM (유지보수) light reds and oranges. color '' = 자동.
+  const PALETTES = {
+    SI: ['#1f4e8c', '#2a64b0', '#17707a', '#1e6b45', '#3a4f9a', '#1d6a96', '#3c7a2e', '#163a6b'],
+    SM: ['#f3a6a0', '#f5b07a', '#f2b8c6', '#f9cf8b', '#eb9a8f', '#f6b896', '#e8a3a8', '#f7c3bc']
+  };
 
   const KINDS = [
     { code: 'INITIAL', label: '최초' },
@@ -357,13 +363,17 @@ function projectsPage() {
       if (this.selectedId !== null) this.resetEdit();
     },
 
+    paletteOf(type) {
+      return PALETTES[type] || PALETTES.SI;
+    },
+
     resetEdit() {
       const p = this.projects.find(x => x.id === this.selectedId);
       if (!p) return;
       this.edit = {
         name: p.name, type: p.type, status: p.status,
         startDate: p.startDate, endDate: p.endDate || '', description: p.description || '',
-        customerId: p.customerId || 0
+        customerId: p.customerId || 0, color: p.color || ''
       };
       if (!this.aform.startDate) {
         this.aform.startDate = p.startDate;
@@ -399,6 +409,7 @@ function projectsPage() {
       const body = { name: f.name.trim(), type: f.type, status: f.status, startDate: f.startDate, endDate: f.endDate };
       if (this.currentUserId) body.createdBy = this.currentUserId;
       if (f.description.trim()) body.description = f.description.trim();
+      if (f.color) body.color = f.color;
       if (f.customerId === -1) {
         body.internal = true;
       } else {
@@ -434,6 +445,11 @@ function projectsPage() {
           if (e.customerId) changes.customerId = e.customerId;
           else changes.clearCustomer = true;
         }
+      }
+      // The color may change even on a completed project.
+      if (e.color !== (p.color || '')) {
+        if (e.color) changes.color = e.color;
+        else changes.autoColor = true;
       }
       if (Object.keys(changes).length === 0) return;
       await this.run(() => App.api('PATCH', '/projects/' + p.id, changes));

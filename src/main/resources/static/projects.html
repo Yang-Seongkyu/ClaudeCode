@@ -85,6 +85,20 @@
         <p class="muted" x-show="form.customerId === -1">사내 프로젝트에는 0원 계약(체결)이 자동으로 들어가요.</p>
         <p class="muted">프로젝트 번호(예: 2027-SM-001)는 시작 연도와 유형으로 자동으로 붙어요. SM도 계약 기간에 맞춰 종료일을 넣고, 재계약은 새 프로젝트로 만들어 주세요.</p>
         <div class="field">
+          <span>색상</span>
+          <div class="color-pick" role="group" aria-label="연간 보기 막대 색상">
+            <button type="button" class="color-auto" :class="{ on: !form.color }" @click="form.color = ''">자동</button>
+            <template x-for="c in paletteOf(form.type)" :key="c">
+              <button type="button" class="color-chip" :class="{ on: form.color === c }" :style="'background:' + c" :aria-label="'색상 ' + c" @click="form.color = c"></button>
+            </template>
+            <label class="color-custom" :class="{ on: form.color && !paletteOf(form.type).includes(form.color) }" title="직접 고르기">
+              <input type="color" aria-label="색상 직접 고르기" :value="form.color || paletteOf(form.type)[0]" @input="form.color = $event.target.value">
+              <span>직접</span>
+            </label>
+          </div>
+          <p class="muted">연간 프로젝트 보기의 막대 색이에요. 자동이면 유형 계열(구축 SI는 파랑·녹색, 유지보수 SM은 빨강·주황) 중 하나로 정해져요.</p>
+        </div>
+        <div class="field">
           <label for="new-project-desc">설명</label>
           <input id="new-project-desc" type="text" maxlength="500" x-model="form.description">
         </div>
@@ -111,6 +125,7 @@
       <template x-for="p in visibleProjects()" :key="p.id">
         <li class="project-card" :class="{ selected: selectedId === p.id }">
           <button type="button" class="project-head" @click="select(p.id)" :aria-expanded="selectedId === p.id">
+            <i class="project-dot" :style="'background:' + p.displayColor" aria-hidden="true"></i>
             <span class="badge" :class="'badge-' + p.type.toLowerCase()" x-text="p.type"></span>
             <span class="project-code" x-text="p.code"></span>
             <span class="project-name" x-text="p.name"></span>
@@ -153,6 +168,20 @@
                 </label>
                 <p class="muted" x-show="customerLocked(p)">체결·해지된 계약이 있어 고객사를 바꿀 수 없어요.</p>
                 <label class="field"><span>설명</span><input type="text" maxlength="500" x-model="edit.description" :disabled="p.status === 'COMPLETED'"></label>
+                <div class="field">
+                  <span>색상</span>
+                  <div class="color-pick" role="group" aria-label="연간 보기 막대 색상">
+                    <button type="button" class="color-auto" :class="{ on: !edit.color }" @click="edit.color = ''">자동</button>
+                    <template x-for="c in paletteOf(edit.type)" :key="c">
+                      <button type="button" class="color-chip" :class="{ on: edit.color === c }" :style="'background:' + c" :aria-label="'색상 ' + c" @click="edit.color = c"></button>
+                    </template>
+                    <label class="color-custom" :class="{ on: edit.color && !paletteOf(edit.type).includes(edit.color) }" title="직접 고르기">
+                      <input type="color" aria-label="색상 직접 고르기" :value="edit.color || paletteOf(edit.type)[0]" @input="edit.color = $event.target.value">
+                      <span>직접</span>
+                    </label>
+                  </div>
+                  <p class="muted">연간 프로젝트 보기의 막대 색이에요. 자동이면 유형 계열(구축 SI는 파랑·녹색, 유지보수 SM은 빨강·주황) 중 하나로 정해져요.</p>
+                </div>
                 <div class="user-actions">
                   <button type="submit" :disabled="busy">프로젝트 저장</button>
                   <button type="button" class="delete-btn" @click="deleteProject(p)" x-show="assignmentsOf(p.id).length === 0">프로젝트 삭제</button>

@@ -103,6 +103,7 @@ public class ProjectService {
         Project project = projects.save(new Project(nextCode(request.type(), request.startDate()), name,
                 request.type(), initial, request.startDate(), request.endDate(), blankToNull(request.description()),
                 request.createdBy(), request.customerId(), internal));
+        project.setColor(request.color() != null ? request.color().toLowerCase() : autoColor(project.getType()));
         FirstContract c = request.contract() != null ? request.contract()
                 : new FirstContract(name + " (사내)", ContractStatus.SIGNED, null, null, null, 0L, "사내 프로젝트");
         if (c.status() == ContractStatus.TERMINATED) {
@@ -153,7 +154,14 @@ public class ProjectService {
             if (assignments.existsByProjectId(id)) {
                 throw conflict("배정이 있는 프로젝트는 유형(SI/SM)을 바꿀 수 없습니다.");
             }
+            boolean auto = project.getColor() == null || ProjectColors.inPalette(project.getType(), project.getColor());
             project.setType(request.type());
+            if (auto && request.color() == null) project.setColor(autoColor(request.type()));
+        }
+        if (request.color() != null) {
+            project.setColor(request.color().toLowerCase());
+        } else if (Boolean.TRUE.equals(request.autoColor())) {
+            project.setColor(autoColor(project.getType()));
         }
         LocalDate start = request.startDate() != null ? request.startDate() : project.getStartDate();
         if (Boolean.TRUE.equals(request.clearEndDate())) {
@@ -356,6 +364,12 @@ public class ProjectService {
         if (end != null && start.isAfter(end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, what + " 시작일이 종료일보다 늦습니다.");
         }
+    }
+
+    /** The type's color that the fewest projects of that type use, so new projects differ from each other. */
+    private String autoColor(ProjectType type) {
+        return ProjectColors.leastUsed(type, projects.findAll().stream()
+                .filter(p -> p.getType() == type).map(Project::getDisplayColor).toList());
     }
 
     /** True when [start, end] lies inside [outerStart, outerEnd]. */

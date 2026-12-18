@@ -57,6 +57,10 @@ public class Project {
     @Column(nullable = false, updatable = false)
     private boolean internal;
 
+    /** Bar color "#rrggbb" (V10). Chosen at creation or picked from the type's family; null for older projects. */
+    @Column(length = 7)
+    private String color;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -92,6 +96,9 @@ public class Project {
     public Long getCustomerId() { return customerId; }
     public boolean isInternal() { return internal; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public String getColor() { return color; }
+    /** The stored color, or for an older project without one a stable color of its type's family. */
+    public String getDisplayColor() { return color != null ? color : ProjectColors.fallback(type, id); }
 
     public void setName(String name) { this.name = name; }
     public void setType(ProjectType type) { this.type = type; }
@@ -100,4 +107,5 @@ public class Project {
     public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
     public void setDescription(String description) { this.description = description; }
     public void setCustomerId(Long customerId) { this.customerId = customerId; }
+    public void setColor(String color) { this.color = color; }
 }

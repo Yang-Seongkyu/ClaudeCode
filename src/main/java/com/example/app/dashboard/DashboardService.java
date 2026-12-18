@@ -158,10 +158,9 @@ public class DashboardService {
         List<Project> shown = d.projects.values().stream().filter(p -> projectIds.contains(p.getId()))
                 .sorted(Comparator.comparing(Project::getStartDate).thenComparing(Project::getCode)).toList();
         List<TimelineProject> projectViews = new ArrayList<>();
-        for (int i = 0; i < shown.size(); i++) {
-            Project p = shown.get(i);
+        for (Project p : shown) {
             projectViews.add(new TimelineProject(p.getId(), p.getCode(), p.getName(), p.getType().name(),
-                    p.isInternal(), p.getStatus().name(), p.getStartDate(), p.getEndDate(), i));
+                    p.isInternal(), p.getStatus().name(), p.getStartDate(), p.getEndDate(), p.getDisplayColor()));
         }
 
         Map<Long, List<ProjectAssignment>> byUser = inYear.stream()

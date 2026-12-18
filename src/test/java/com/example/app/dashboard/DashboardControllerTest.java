@@ -269,10 +269,14 @@ class DashboardControllerTest {
         get("/dashboard/timeline?viewerId=" + cliff + "&from=2027-01").andExpect(status().isOk())
                 .andExpect(jsonPath("$.months", hasSize(12)))
                 .andExpect(jsonPath("$.months[11]").value("2027-12"))
-                // P3 has nobody, so it is not listed; colors follow the start date.
+                // P3 has nobody, so it is not listed; projects follow the start date.
                 .andExpect(jsonPath("$.projects[*].code")
                         .value(org.hamcrest.Matchers.contains("2026-SM-001", "2027-SI-001")))
-                .andExpect(jsonPath("$.projects[1].colorIndex").value(1))
+                // Projects without a stored color are shown in their type's family: SM light red, SI blue.
+                .andExpect(jsonPath("$.projects[0].color").value(org.hamcrest.Matchers.in(
+                        com.example.app.project.ProjectColors.SM)))
+                .andExpect(jsonPath("$.projects[1].color").value(org.hamcrest.Matchers.in(
+                        com.example.app.project.ProjectColors.SI)))
                 // 클리프 has no assignment and is left out.
                 .andExpect(jsonPath("$.people[*].name")
                         .value(org.hamcrest.Matchers.contains("나이라", "데미안", "얀", "웅카")))

@@ -72,9 +72,9 @@ public final class DashboardViews {
     public record MySchedule(Long userId, String name, LocalDate date, List<MonthCell> months) {
     }
 
-    /** A project shown in the timeline; {@code colorIndex} is stable for the range whatever the filter. */
+    /** A project shown in the timeline; {@code color} is its bar color ("#rrggbb", see ProjectColors). */
     public record TimelineProject(Long projectId, String code, String name, String type, boolean internal,
-            String status, LocalDate startDate, LocalDate endDate, int colorIndex) {
+            String status, LocalDate startDate, LocalDate endDate, String color) {
     }
 
     /**
