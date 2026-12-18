@@ -173,7 +173,7 @@
                   <template x-for="m in tlMonths()" :key="m"><span class="tl-cell"></span></template>
                   <span class="tl-today" x-show="todayOffset() !== null" :style="'left:' + todayOffset() + '%'"></span>
                   <template x-for="b in (g.header ? [] : g.bars)" :key="b.assignmentId">
-                    <span class="tl-bar" :class="{ 'cut-start': b.continuesBefore, 'cut-end': b.continuesAfter }"
+                    <span class="tl-bar" :class="{ 'cut-start': b.continuesBefore, 'cut-end': b.continuesAfter, light: isLight(b.projectId) }"
                           :style="barStyle(b)" :title="barTitle(g.row, b)">
                       <span x-text="barLabel(b)"></span>
                     </span>

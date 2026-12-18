@@ -240,7 +240,15 @@ function dashboardPage() {
 
     projectColor(id) {
       const p = this.project(id);
-      return 'var(--tl-' + ((p ? p.colorIndex : 0) % 10) + ')';
+      return p ? p.color : '#8a9391';
+    },
+
+    // Light colors (such as SM's light reds) get dark text.
+    isLight(id) {
+      const c = this.projectColor(id);
+      const n = parseInt(c.slice(1), 16);
+      const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+      return lum > 160;
     },
 
     legendProjects() {

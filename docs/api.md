@@ -47,8 +47,8 @@
 | --- | --- | --- | --- |
 | GET | `/projects` | | 전체 목록 |
 | GET | `/projects/{id}` | | 한 프로젝트 |
-| POST | `/projects` | `name`*, `type`*(`SI`·`SM`), `status`, `startDate`*, `endDate`*, `description`, `createdBy`, `customerId`, `internal`, `contract`(첫 계약) | 등록. 고객사와 첫 계약이 필요하고, 사내(`internal: true`)면 고객사 없이 0원 체결 계약이 자동으로 생김 |
-| PATCH | `/projects/{id}` | `name`, `type`, `status`, `startDate`, `endDate`, `description`, `customerId`, `clearCustomer` | 수정 (종료일은 지울 수 없음) |
+| POST | `/projects` | `name`*, `type`*(`SI`·`SM`), `status`, `startDate`*, `endDate`*, `description`, `createdBy`, `customerId`, `internal`, `contract`(첫 계약), `color`(`#rrggbb`) | 등록. 고객사와 첫 계약이 필요하고, 사내(`internal: true`)면 고객사 없이 0원 체결 계약이 자동으로 생김. `color`를 안 주면 유형 계열(SI 진한 파랑, SM 연한 빨강) 중 가장 덜 쓰인 색이 정해짐. 응답의 `displayColor`는 색이 없는 예전 프로젝트에도 유형 계열 색을 줌 |
+| PATCH | `/projects/{id}` | `name`, `type`, `status`, `startDate`, `endDate`, `description`, `customerId`, `clearCustomer`, `color`, `autoColor` | 수정 (종료일은 지울 수 없음). 색은 완료된 프로젝트도 바꿀 수 있고, `autoColor: true`면 유형 계열 색으로 다시 정함. 자동 색인 프로젝트는 유형을 바꾸면 색도 새 유형 계열로 바뀜 |
 | DELETE | `/projects/{id}` | | 삭제 (409: 배정이 있음). 협의 중 계약은 같이 지워짐 |
 | GET | `/projects/{id}/assignments` | | 프로젝트의 배정 |
 | POST | `/projects/{id}/assignments` | `userId`*, `role`(`PM`·`MEMBER`), `onSite`, `allocation`*(투입률 %), `startDate`*, `endDate` | 배정 |
@@ -112,7 +112,7 @@
 | GET | `/dashboard/ending-assignments` | `viewerId`, `withinDays` | 곧 끝나는 배정 |
 | GET | `/dashboard/availability` | `viewerId`, `start`, `end`, `allocation`, `onSite`, `departmentId`, `grade` | 투입 가능한 사람 찾기 |
 | GET | `/dashboard/projects` | `viewerId` | 프로젝트별 진행률·인원·PM·예정 공수(M/M), PM 없음·배정 없음·곧 종료 표시 |
-| GET | `/dashboard/timeline` | `viewerId`, `from`(월, 기본 이번 달 5개월 전부터 12개월), `projectId`(없으면 전체) | 연간 프로젝트 보기: 보이는 12개월에 배정이 있는 사람만, 배정마다 투입일~철수일 막대(`allocation`, `role`, 12개월 밖으로 이어지면 `continuesBefore`/`continuesAfter`). `months`는 보이는 12개월, `projects`는 그 기간 배정이 있는 프로젝트와 고정 색 번호 `colorIndex`. 사람마다 `kind`(지금은 `EMPLOYEE`, 외주는 나중에) |
+| GET | `/dashboard/timeline` | `viewerId`, `from`(월, 기본 이번 달 5개월 전부터 12개월), `projectId`(없으면 전체) | 연간 프로젝트 보기: 보이는 12개월에 배정이 있는 사람만, 배정마다 투입일~철수일 막대(`allocation`, `role`, 12개월 밖으로 이어지면 `continuesBefore`/`continuesAfter`). `months`는 보이는 12개월, `projects`는 그 기간 배정이 있는 프로젝트와 막대 색 `color`(`#rrggbb`, 프로젝트에 정한 색). 사람마다 `kind`(지금은 `EMPLOYEE`, 외주는 나중에) |
 | GET | `/dashboard/my-schedule` | `userId`, `from`, `months` | 본인의 월별 투입 일정 (누구나) |
 
 - 권한: `my-schedule` 말고는 관리자·팀장·현재 PM만 (403).

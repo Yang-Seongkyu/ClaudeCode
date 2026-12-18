@@ -100,6 +100,46 @@ class ProjectControllerTest {
     }
 
     @Test
+    void picksATypeColorUnlessOneIsChosen() throws Exception {
+        String smJson = "{\"name\": \"%s\", \"type\": \"SM\", \"startDate\": \"2027-01-01\", "
+                + "\"endDate\": \"2027-12-31\", \"internal\": true}";
+        String first = send("POST", "/projects", smJson.formatted("SM 하나")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.color").value(org.hamcrest.Matchers.in(ProjectColors.SM)))
+                .andReturn().getResponse().getContentAsString();
+        // A second SM project gets another light red, so the two can be told apart.
+        String second = send("POST", "/projects", smJson.formatted("SM 둘")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.color").value(org.hamcrest.Matchers.in(ProjectColors.SM)))
+                .andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertNotEquals(
+                JsonPath.read(first, "$.color"), (Object) JsonPath.read(second, "$.color"));
+
+        send("POST", "/projects", "{\"name\": \"SI 하나\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", "
+                + "\"endDate\": \"2027-12-31\", \"internal\": true, \"color\": \"#2E8B5F\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.color").value("#2e8b5f"))
+                .andExpect(jsonPath("$.displayColor").value("#2e8b5f"));
+        send("POST", "/projects", "{\"name\": \"잘못된 색\", \"type\": \"SI\", \"startDate\": \"2027-01-01\", "
+                + "\"endDate\": \"2027-12-31\", \"internal\": true, \"color\": \"red\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("색상")));
+    }
+
+    @Test
+    void changesColorEvenWhenCompletedAndFollowsTheTypeWhenAutomatic() throws Exception {
+        Long p = project("유형 바뀌는 프로젝트", "SI", "2027-01-01", "2027-12-31");
+        send("PATCH", "/projects/" + p, "{\"type\": \"SM\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.color").value(org.hamcrest.Matchers.in(ProjectColors.SM)));
+        send("PATCH", "/projects/" + p, "{\"color\": \"#123456\"}")
+                .andExpect(jsonPath("$.color").value("#123456"));
+        // A chosen color stays when the type changes.
+        send("PATCH", "/projects/" + p, "{\"type\": \"SI\"}").andExpect(jsonPath("$.color").value("#123456"));
+        send("PATCH", "/projects/" + p, "{\"status\": \"COMPLETED\"}").andExpect(status().isOk());
+        send("PATCH", "/projects/" + p, "{\"autoColor\": true}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.color").value(org.hamcrest.Matchers.in(ProjectColors.SI)));
+        send("PATCH", "/projects/" + p, "{\"color\": \"#zzzzzz\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void endDateIsRequiredAndAssignmentsDefaultToIt() throws Exception {
         send("POST", "/projects", "{\"name\": \"끝 없는 SM\", \"type\": \"SM\", \"startDate\": \"2027-01-01\"}")
                 .andExpect(status().isBadRequest())

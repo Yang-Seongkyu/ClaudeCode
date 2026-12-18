@@ -6,7 +6,8 @@ import java.time.LocalDate;
 
 /**
  * Request body for updating a project. Fields left out (null) stay unchanged.
- * the end date can't be removed (clearEndDate true is rejected); description "" clears it; clearCustomer true removes the customer.
+ * the end date can't be removed (clearEndDate true is rejected); description "" clears it; clearCustomer true removes the customer;
+ * color sets the bar color, autoColor true picks one of the type colors again.
  */
 public record ProjectUpdateRequest(
         @Pattern(regexp = "(?s).*\\S.*", message = "프로젝트 이름을 입력해 주세요.")
@@ -28,5 +29,12 @@ public record ProjectUpdateRequest(
 
         Long customerId,
 
-        Boolean clearCustomer) {
+        Boolean clearCustomer,
+
+        /** New bar color "#rrggbb". */
+        @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "색상은 #RRGGBB 형식으로 골라 주세요.")
+        String color,
+
+        /** True picks a color of the project's type again (자동). */
+        Boolean autoColor) {
 }

@@ -234,12 +234,12 @@ public class DemoDataSeeder implements ApplicationRunner {
                 ProjectStatus.IN_PROGRESS, logisticsStart, logisticsEnd,
                 "고객사 물류센터에 상주하며 통합관제 시스템을 새로 만든다.", u.get("웅카"), c.get("붉은사막물산"), false,
                 new FirstContract("통합관제 구축 본계약", ContractStatus.SIGNED, logisticsStart.minusDays(10), null,
-                        logisticsEnd.minusMonths(1), 480_000_000L, null)));
+                        logisticsEnd.minusMonths(1), 480_000_000L, null), null));
         Project groupware = projectService.create(new ProjectRequest("그룹웨어 모바일 전환", ProjectType.SI,
                 ProjectStatus.IN_PROGRESS, month.minusMonths(1), month.plusMonths(4).minusDays(1),
                 "고객사 그룹웨어를 원격으로 모바일 앱으로 옮긴다.", u.get("데미안"), c.get("회색다리공공기관"), false,
                 new FirstContract("모바일 전환 구축", ContractStatus.NEGOTIATING, null, null, null, null,
-                        "견적 조율 중, 착수는 먼저 함")));
+                        "견적 조율 중, 착수는 먼저 함"), null));
         LocalDate shopStart = month.minusMonths(12);
         Project shop = projectService.create(new ProjectRequest("온라인 쇼핑몰 운영", ProjectType.SM,
                 ProjectStatus.IN_PROGRESS, shopStart, today.plusDays(20),
@@ -247,22 +247,22 @@ public class DemoDataSeeder implements ApplicationRunner {
                 c.get("푸른언덕유통"), false,
                 new FirstContract("쇼핑몰 운영 " + shopStart.getYear() + "~" + today.plusDays(20).getYear(),
                         ContractStatus.SIGNED, shopStart.minusDays(5), null, null, 60_000_000L,
-                        "만료 후 재계약은 새 SM 프로젝트로")));
+                        "만료 후 재계약은 새 SM 프로젝트로"), null));
         LocalDate erpStart = month.minusMonths(6);
         Project erp = projectService.create(new ProjectRequest("ERP 유지보수", ProjectType.SM,
                 ProjectStatus.IN_PROGRESS, erpStart, month.plusMonths(6).minusDays(1),
                 "회계·인사 모듈 유지보수.", u.get("클리프"), c.get("파이웰 은행"), false,
                 new FirstContract("ERP 유지보수 연간 계약", ContractStatus.SIGNED, erpStart.minusDays(7), null, null,
-                        36_000_000L, null)));
+                        36_000_000L, null), null));
         LocalDate posStart = month.minusMonths(11);
         Project pos = projectService.create(new ProjectRequest("매장 POS 구축", ProjectType.SI,
                 ProjectStatus.IN_PROGRESS, posStart, month.minusMonths(3).minusDays(1),
                 "푸른언덕유통 매장 POS 교체. 끝났고 하자보수 중이다.", u.get("데미안"), c.get("푸른언덕유통"), false,
                 new FirstContract("POS 구축 본계약", ContractStatus.SIGNED, posStart.minusDays(14), null, null,
-                        150_000_000L, null)));
+                        150_000_000L, null), null));
         projectService.create(new ProjectRequest("사내 근태 시스템 고도화", ProjectType.SI, ProjectStatus.PLANNED,
                 month.plusMonths(1), month.plusMonths(4).minusDays(1), "회색갈기SW 자체 업무. 고객사 없이 0원 계약.",
-                u.get("마리우스"), null, true, null));
+                u.get("마리우스"), null, true, null, "#2e8b5f"));
 
         assign(logistics, u.get("나이라"), AssignmentRole.PM, true, 100);
         assign(logistics, u.get("엘라이"), AssignmentRole.MEMBER, true, 100, month.plusDays(14), logisticsEnd);
@@ -315,7 +315,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "범위 추가로 기간 1개월 연장, 변경 후 총액");
 
         projectService.update(pos.getId(), new ProjectUpdateRequest(null, null, ProjectStatus.COMPLETED, null, null,
-                null, null, null, null));
+                null, null, null, null, null, null));
         contract(pos, "POS 하자보수 (1년, 무상)", ContractKind.WARRANTY, null, ContractStatus.SIGNED,
                 pos.getEndDate(), pos.getEndDate().plusDays(1), pos.getEndDate().plusYears(1), 0L, null);
     }
