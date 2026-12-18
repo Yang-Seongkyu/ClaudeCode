@@ -83,6 +83,7 @@ function projectsPage() {
     loaded: false,
     busy: false,
     error: '',
+    errorAt: '', // which form the error belongs to ('a<id>' edit row, 'p<id>' add form), shown beside it
     warnings: [],
     filter: '',
     perm: { createProject: false, admin: false, leader: false },
@@ -382,9 +383,10 @@ function projectsPage() {
     },
 
     // Runs an API call, shows its error or warnings, then reloads projects and assignments.
-    async run(action) {
+    async run(action, at = '') {
       this.busy = true;
       this.warnings = [];
+      this.errorAt = '';
       try {
         const result = await action();
         this.error = '';
@@ -393,6 +395,7 @@ function projectsPage() {
         return true;
       } catch (e) {
         this.error = e.message;
+        this.errorAt = at;
         if (e.status === 404) await this.load();
         return false;
       } finally {
@@ -463,14 +466,14 @@ function projectsPage() {
 
     async addAssignment(p) {
       const f = this.aform;
-      if (!f.userId) { this.error = '배정할 직원을 고르세요.'; return; }
-      if (!f.startDate) { this.error = '배정 시작일을 입력하세요.'; return; }
+      if (!f.userId) { this.error = '배정할 직원을 고르세요.'; this.errorAt = 'p' + p.id; return; }
+      if (!f.startDate) { this.error = '배정 시작일을 입력하세요.'; this.errorAt = 'p' + p.id; return; }
       const body = {
         userId: f.userId, role: f.role, onSite: p.type === 'SI' && f.onSite,
         allocation: f.allocation, startDate: f.startDate
       };
       if (f.endDate) body.endDate = f.endDate;
-      const ok = await this.run(() => App.api('POST', '/projects/' + p.id + '/assignments', body));
+      const ok = await this.run(() => App.api('POST', '/projects/' + p.id + '/assignments', body), 'p' + p.id);
       if (ok) {
         this.aform = emptyAssignmentForm();
         this.resetEdit();
@@ -479,6 +482,7 @@ function projectsPage() {
 
     startEdit(a) {
       this.error = '';
+      this.errorAt = '';
       this.aedit = {
         role: a.role, onSite: a.onSite, allocation: a.allocation,
         startDate: a.startDate, endDate: a.endDate || ''
@@ -498,7 +502,7 @@ function projectsPage() {
         else changes.clearEndDate = true;
       }
       if (Object.keys(changes).length === 0) { this.editingId = null; return; }
-      const ok = await this.run(() => App.api('PATCH', '/assignments/' + a.id, changes));
+      const ok = await this.run(() => App.api('PATCH', '/assignments/' + a.id, changes), 'a' + a.id);
       if (ok) this.editingId = null;
     },
 
