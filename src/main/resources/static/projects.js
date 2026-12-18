@@ -396,6 +396,7 @@ function projectsPage() {
       } catch (e) {
         this.error = e.message;
         this.errorAt = at;
+        if (at) window.alert(e.message); // assignment forms sit far below the top-of-page error
         if (e.status === 404) await this.load();
         return false;
       } finally {
@@ -464,10 +465,16 @@ function projectsPage() {
       if (ok) this.selectedId = null;
     },
 
+    assignFail(p, message) {
+      this.error = message;
+      this.errorAt = 'p' + p.id;
+      window.alert(message);
+    },
+
     async addAssignment(p) {
       const f = this.aform;
-      if (!f.userId) { this.error = '배정할 직원을 고르세요.'; this.errorAt = 'p' + p.id; return; }
-      if (!f.startDate) { this.error = '배정 시작일을 입력하세요.'; this.errorAt = 'p' + p.id; return; }
+      if (!f.userId) return this.assignFail(p, '배정할 직원을 고르세요.');
+      if (!f.startDate) return this.assignFail(p, '배정 시작일을 입력하세요.');
       const body = {
         userId: f.userId, role: f.role, onSite: p.type === 'SI' && f.onSite,
         allocation: f.allocation, startDate: f.startDate
