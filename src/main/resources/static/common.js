@@ -20,7 +20,18 @@
   }
 
   // Calls the API and returns parsed JSON (or null for 204). Throws ApiError with the server's message.
-  async function api(method, url, body) {
+  // A failed 등록·수정·삭제 (any method but GET) also pops up the message in an alert, since a page's
+  // error line can be out of view; pass { quiet: true } to show it yourself (e.g. after rewording it).
+  async function api(method, url, body, { quiet = false } = {}) {
+    try {
+      return await request(method, url, body);
+    } catch (e) {
+      if (method !== 'GET' && !quiet) window.alert(e.message);
+      throw e;
+    }
+  }
+
+  async function request(method, url, body) {
     const options = { method, headers: {} };
     if (body !== undefined) {
       options.headers['Content-Type'] = 'application/json';

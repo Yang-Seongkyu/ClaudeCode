@@ -29,10 +29,11 @@
   // Same as App.api, but with messages that fit this page for 404 and 409 without a server detail.
   async function api(method, url, body) {
     try {
-      return await App.api(method, url, body);
+      return await App.api(method, url, body, { quiet: true });
     } catch (e) {
       if (e.message === '대상을 찾을 수 없습니다.') e.message = '해당 사용자를 찾을 수 없습니다.';
       if (e.message === '다른 데이터와 충돌합니다.') e.message = '이미 등록된 이메일입니다.';
+      if (method !== 'GET') window.alert(e.message);
       throw e;
     }
   }

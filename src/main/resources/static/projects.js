@@ -396,7 +396,6 @@ function projectsPage() {
       } catch (e) {
         this.error = e.message;
         this.errorAt = at;
-        if (at) window.alert(e.message); // assignment forms sit far below the top-of-page error
         if (e.status === 404) await this.load();
         return false;
       } finally {
