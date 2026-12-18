@@ -21,10 +21,13 @@
     try {
       res = await fetch(url, options);
     } catch (e) {
+      if (method !== 'GET') window.alert('서버에 연결할 수 없습니다.');
       throw new Error('서버에 연결할 수 없습니다.');
     }
     if (!res.ok) {
-      throw new Error(errorMessage(res.status));
+      const message = errorMessage(res.status);
+      if (method !== 'GET') window.alert(message); // 등록·수정·삭제 failures pop up, as in common.js
+      throw new Error(message);
     }
     return res.status === 204 ? null : res.json();
   }

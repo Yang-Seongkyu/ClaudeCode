@@ -300,6 +300,7 @@
                             <button type="submit" :disabled="busy">저장</button>
                             <button type="button" class="secondary-btn" @click="editingId = null">취소</button>
                           </form>
+                          <p class="error assign-error" role="alert" x-show="error && errorAt === 'a' + a.id" x-text="error"></p>
                         </td>
                     </tr>
                   </template>
@@ -322,6 +323,7 @@
                 <input type="date" x-model="aform.endDate" aria-label="종료일 (비우면 프로젝트 종료일)" title="비우면 프로젝트 종료일">
                 <button type="submit" :disabled="busy">배정</button>
               </form>
+              <p class="error assign-error" role="alert" x-show="error && errorAt === 'p' + p.id" x-text="error"></p>
             </section>
           </template>
         </li>

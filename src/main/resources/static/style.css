@@ -180,6 +180,9 @@ button:disabled { opacity: 0.5; cursor: default; }
   border-radius: var(--r-tag);
 }
 
+/* An error shown right under the assignment form it came from. */
+.error.assign-error { margin: 8px 0 0; font-size: 0.9em; }
+
 .notice {
   margin: 0 0 16px;
   padding: 10px 14px;
